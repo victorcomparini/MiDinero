@@ -8,7 +8,7 @@ $id = (int) $c['id'];
 $nome = primeiraMaiuscula($c['nome']);
 $bancos = array_column(bancosComSaldo($uid), 'nome', 'id');
 $erros = [];
-$voltar = 'index.php?mes=' . (diasAteVencer($c['vencimento']) < 0 && !$c['pago_em'] ? mesAtual()->format('Y-m') : substr($c['vencimento'], 0, 7));
+$voltar = 'contas-do-mes.php?mes=' . (diasAteVencer($c['vencimento']) < 0 && !$c['pago_em'] ? mesAtual()->format('Y-m') : substr($c['vencimento'], 0, 7));
 
 if (recebeuPost()) {
     if (campo('acao') === 'desfazer') {
@@ -29,15 +29,14 @@ if (recebeuPost()) {
         $erros[] = 'Escolha o banco usado no pagamento.';
     }
     if (!$erros) {
-        pagarCobranca($uid, $id, $banco, $data, $valor)
+        pagarCobranca($uid, $id, $banco, $data, $valor, isset(FORMAS[campo('forma')]) ? campo('forma') : null)
             ? avisar("$nome paga. Os lembretes deste mês pararam.")
             : avisar("$nome já estava marcada como paga.");
         redirecionar($voltar);
     }
 }
 
-$ultimo = buscarUm('SELECT conta_bancaria_id FROM despesas WHERE usuario_id = ? ORDER BY id DESC LIMIT 1', [$uid]);
-cabecalho($nome, $usuario, 'index.php');
+cabecalho($nome, $usuario, 'contas-do-mes.php');
 ?>
 <h1><?= e($nome) ?></h1>
 <dl class="dados">
@@ -60,7 +59,8 @@ cabecalho($nome, $usuario, 'index.php');
     <?= campoCsrf() ?><input type="hidden" name="acao" value="pagar">
     <label>Valor pago <input name="valor" inputmode="decimal" data-dinheiro value="<?= e(campo('valor') ?: valorCampo($c['valor'])) ?>" required></label>
     <label>Data do pagamento <input type="date" name="data" max="<?= hoje()->format('Y-m-d') ?>" value="<?= e(campo('data') ?: hoje()->format('Y-m-d')) ?>" required></label>
-    <label>Banco usado <select name="banco" required><?= opcoes($bancos, campo('banco') ?: ($ultimo['conta_bancaria_id'] ?? '')) ?></select></label>
+    <label>Banco usado <select name="banco" required><?= opcoes($bancos, campo('banco') ?: ultimoBanco($uid)) ?></select></label>
+    <label>Forma de pagamento <select name="forma"><?= opcoes(['' => 'Não informar'] + FORMAS, campo('forma')) ?></select></label>
     <button class="botao">Marcar como paga</button>
 </form>
 <?php endif ?>

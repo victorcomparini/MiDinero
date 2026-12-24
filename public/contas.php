@@ -15,7 +15,7 @@ function textoLembrete(array $c): string
     return $dias === 0 ? 'Avisa a partir do vencimento' : 'Avisa ' . plural($dias, 'dia', 'dias') . ' antes';
 }
 
-cabecalho('Contas mensais', $usuario, 'contas.php');
+cabecalho('Contas mensais', $usuario, 'contas-do-mes.php');
 ?>
 <div class="titulo-acao">
     <h1>Contas mensais</h1>
@@ -36,4 +36,5 @@ cabecalho('Contas mensais', $usuario, 'contas.php');
 <?php endforeach ?>
 </ul>
 <?php endif ?>
+<p><a href="contas-do-mes.php">Voltar para o mês</a></p>
 <?php rodape();

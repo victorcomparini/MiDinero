@@ -11,7 +11,7 @@ $erros = [];
 if (recebeuPost()) {
     if ($atual && campo('acao') === 'excluir') {
         if ((int) $atual['movimentos'] > 0) {
-            avisar($atual['nome'] . ' tem pagamentos registrados e não pode ser excluído.', 'erro');
+            avisar($atual['nome'] . ' tem lançamentos registrados e não pode ser excluído.', 'erro');
         } else {
             executar('DELETE FROM contas_bancarias WHERE id = ? AND usuario_id = ?', [$id, $uid]);
             avisar($atual['nome'] . ' excluído.');
@@ -52,6 +52,7 @@ cabecalho('Bancos', $usuario, 'bancos.php');
 <h1>Bancos</h1>
 <?php if ($bancos): ?>
 <p>Saldo de todos: <b><?= dinheiro(array_sum(array_column($bancos, 'saldo'))) ?></b></p>
+<?php if (count($bancos) > 1): ?><p><a href="lancamento.php?tipo=transferencia">Transferir entre bancos</a></p><?php endif ?>
 <ul class="lista">
 <?php foreach ($bancos as $b): ?>
     <li><a href="?editar=<?= (int) $b['id'] ?>#formulario">

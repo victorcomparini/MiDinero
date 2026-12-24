@@ -69,6 +69,7 @@ function lerDataHora(string $texto): ?DateTimeImmutable
 cabecalho('Ajustes', $usuario, 'ajustes.php');
 ?>
 <h1>Ajustes</h1>
+<p class="atalhos"><a href="categorias.php">Editar categorias</a></p>
 <?php mostrarErros($erros) ?>
 
 <section>
@@ -113,7 +114,8 @@ cabecalho('Ajustes', $usuario, 'ajustes.php');
 </form>
 <p>Baixar em CSV:
     <a href="exportar.php?dados=contas">contas mensais</a>, <a href="exportar.php?dados=cobrancas">cobranças</a>,
-    <a href="exportar.php?dados=despesas">despesas</a>, <a href="exportar.php?dados=bancos">bancos</a>,
+    <a href="exportar.php?dados=despesas">despesas</a>, <a href="exportar.php?dados=entradas">entradas</a>,
+    <a href="exportar.php?dados=transferencias">transferências</a>, <a href="exportar.php?dados=bancos">bancos</a>,
     <a href="exportar.php?dados=categorias">categorias</a>.</p>
 </section>
 

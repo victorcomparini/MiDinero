@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const MENU = ['index.php' => 'Este mês', 'contas.php' => 'Contas', 'bancos.php' => 'Bancos', 'categorias.php' => 'Categorias', 'ajustes.php' => 'Ajustes'];
+const MENU = ['index.php' => 'Início', 'contas-do-mes.php' => 'Contas', 'lancamentos.php' => 'Lançamentos', 'bancos.php' => 'Bancos', 'ajustes.php' => 'Ajustes'];
 
 function cabecalho(string $titulo, ?array $usuario = null, string $ativo = ''): void
 {
@@ -82,4 +82,40 @@ function opcoes(array $itens, $escolhido): string
         $html .= '<option value="' . e($valor) . '"' . ((string) $valor === (string) $escolhido ? ' selected' : '') . '>' . e($texto) . '</option>';
     }
     return $html;
+}
+
+function prazo(array $c): string
+{
+    if ($c['pago_em']) {
+        return 'Paga em ' . dataBr($c['pago_em']) . ', ' . $c['banco_pago'];
+    }
+    $dias = diasAteVencer($c['vencimento']);
+    if ($dias < 0) {
+        return 'Atrasada em ' . plural(-$dias, 'dia', 'dias');
+    }
+    return $dias === 0 ? 'Vence hoje' : ($dias === 1 ? 'Vence amanhã' : "Vence em $dias dias");
+}
+
+/** Lista de cobranças em forma de boletos. */
+function listaDeBoletos(array $cobrancas): void
+{
+    echo '<ul class="boletos">';
+    foreach ($cobrancas as $c) {
+        $venc = new DateTimeImmutable($c['vencimento']);
+        $dias = diasAteVencer($c['vencimento']);
+        $estado = $c['pago_em'] ? 'paga' : ($dias < 0 ? 'atrasada' : ($dias <= 3 ? 'aberta perto' : 'aberta'));
+        ?>
+        <li class="boleto <?= $estado ?>">
+            <a class="boleto-link" href="cobranca.php?id=<?= (int) $c['id'] ?>">
+                <span class="dia"><b><?= $venc->format('d') ?></b> <?= mb_substr(MESES[(int) $venc->format('n')], 0, 3) ?></span>
+                <span class="quem"><b><?= e(primeiraMaiuscula($c['nome'])) ?></b>
+                    <span><?= e(prazo($c)) ?></span></span>
+                <span class="quanto"><?= dinheiro($c['valor_pago'] ?? $c['valor']) ?>
+                    <?php if ($c['valor_variavel'] && !$c['pago_em']): ?><small>estimado</small><?php endif ?></span>
+                <span class="acao"><?= $c['pago_em'] ? 'Pago' : 'Pagar' ?></span>
+            </a>
+        </li>
+        <?php
+    }
+    echo '</ul>';
 }
