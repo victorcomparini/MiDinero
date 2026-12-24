@@ -10,6 +10,7 @@ require __DIR__ . '/seguranca.php';
 require __DIR__ . '/email.php';
 require __DIR__ . '/usuarios.php';
 require __DIR__ . '/contas.php';
+require __DIR__ . '/lancamentos.php';
 require __DIR__ . '/lembretes.php';
 require __DIR__ . '/layout.php';
 

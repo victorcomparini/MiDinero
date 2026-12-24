@@ -52,7 +52,7 @@ if (recebeuPost()) {
         : ['nome' => '', 'genero' => 'm', 'valor' => '', 'valor_variavel' => 0, 'dia_vencimento' => '', 'categoria_id' => '', 'lembrete_ativo' => 1, 'dias_antecedencia' => 3];
 }
 
-cabecalho($conta ? 'Editar conta mensal' : 'Cadastrar conta mensal', $usuario, 'contas.php');
+cabecalho($conta ? 'Editar conta mensal' : 'Cadastrar conta mensal', $usuario, 'contas-do-mes.php');
 ?>
 <h1><?= $conta ? 'Editar ' . e($conta['nome']) : 'Cadastrar conta mensal' ?></h1>
 <?php mostrarErros($erros) ?>

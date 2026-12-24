@@ -6,7 +6,7 @@
 
 Sistema web de finanças pessoais que não deixa você esquecer de pagar uma conta: ele cobra por e-mail até a conta ser marcada como paga.
 
-![Tela do mês, com contas atrasadas, a vencer e pagas](docs/mes.png)
+![Tela inicial, com saldos, lançamento rápido, contas da semana e gráficos do mês](docs/inicio.png)
 
 ## Como funciona
 
@@ -17,10 +17,18 @@ Sistema web de finanças pessoais que não deixa você esquecer de pagar uma con
 
 Uma vez por semana, um resumo lista tudo o que vence nos 7 dias seguintes.
 
+| Contas do mês | Cadastro de conta | No celular |
+| --- | --- | --- |
+| ![Contas atrasadas, a vencer e pagas](docs/mes.png) | ![Formulário de conta mensal, com a prévia dos títulos dos e-mails](docs/conta.png) | ![Tela inicial no celular](docs/celular.png) |
+
 ## O que já faz
 
 - Cadastro com confirmação de e-mail, login e recuperação de senha
 - Contas mensais de valor fixo ou variável, com lembrete individual
+- Despesas e entradas, com lançamento rápido só com valor e categoria
+- Transferências entre os próprios bancos, que não contam como gasto
+- Lançamentos com filtro por período, tipo, categoria, banco e forma de pagamento
+- Tela inicial com saldos, contas da semana, gastos por categoria e quanto entrou e saiu por mês
 - Vários bancos, com saldo de cada um e a soma de todos
 - Categorias personalizadas
 - Exportação dos dados em CSV e exclusão completa da conta
@@ -29,7 +37,7 @@ Uma vez por semana, um resumo lista tudo o que vence nos 7 dias seguintes.
 ## Próximas fases
 
 - [x] Fase 1: acesso, bancos, categorias, contas mensais e lembretes
-- [ ] Fase 2: despesas, entradas e transferências entre bancos
+- [x] Fase 2: despesas, entradas e transferências entre bancos
 - [ ] Fase 3: cartão de crédito e faturas
 - [ ] Fase 4: poupança e simulador de rendimento
 - [ ] Fase 5: dashboards montados pelo usuário
@@ -51,6 +59,10 @@ Precisa do PHP 8.0 ou mais novo.
 6. O link de confirmação aparece em http://localhost/MiDinero/emails-locais.php
 
 Se o seu MySQL tem senha ou o Apache usa outra porta, ajuste `config/config.php`.
+
+## Atualizar para uma versão nova
+
+Na pasta do projeto, rode `git pull` e depois `instalar.bat`. Ele aplica só o que falta no banco e mantém seus dados.
 
 ## Testar os lembretes
 

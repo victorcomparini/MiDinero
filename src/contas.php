@@ -106,24 +106,31 @@ function cobrancasDoMes(int $usuarioId, DateTimeImmutable $mes): array
         [$usuarioId, $inicio, $fim, $atrasadas, $inicio]);
 }
 
+/** Contas não pagas que já venceram ou vencem nos próximos 7 dias. */
+function contasDaSemana(int $usuarioId): array
+{
+    return buscarTodos(SQL_COBRANCA . 'WHERE c.usuario_id = ? AND c.pago_em IS NULL AND c.vencimento <= ? ORDER BY c.vencimento, m.nome',
+        [$usuarioId, hoje()->modify('+7 days')->format('Y-m-d')]);
+}
+
 function diasAteVencer(string $vencimento): int
 {
     return (int) hoje()->diff(new DateTimeImmutable($vencimento))->format('%r%a');
 }
 
 /** Marca como paga e gera a despesa. Devolve false se a cobrança já estava paga. */
-function pagarCobranca(int $usuarioId, int $id, int $bancoId, DateTimeImmutable $data, string $valor): bool
+function pagarCobranca(int $usuarioId, int $id, int $bancoId, DateTimeImmutable $data, string $valor, ?string $forma = null): bool
 {
-    return transacao(function () use ($usuarioId, $id, $bancoId, $data, $valor): bool {
+    return transacao(function () use ($usuarioId, $id, $bancoId, $data, $valor, $forma): bool {
         $marcou = executar('UPDATE cobrancas SET pago_em = ? WHERE id = ? AND usuario_id = ? AND pago_em IS NULL',
             [$data->format('Y-m-d'), $id, $usuarioId])->rowCount();
         if ($marcou === 0) {
             return false;
         }
         $c = buscarCobranca($usuarioId, $id);
-        executar('INSERT INTO despesas (usuario_id, categoria_id, conta_bancaria_id, cobranca_id, descricao, valor, data)
-                  VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [$usuarioId, $c['categoria_id'], $bancoId, $id, primeiraMaiuscula($c['nome']), $valor, $data->format('Y-m-d')]);
+        executar('INSERT INTO despesas (usuario_id, categoria_id, conta_bancaria_id, cobranca_id, descricao, valor, forma, data)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [$usuarioId, $c['categoria_id'], $bancoId, $id, primeiraMaiuscula($c['nome']), $valor, $forma, $data->format('Y-m-d')]);
         return true;
     });
 }
@@ -139,16 +146,24 @@ function desfazerPagamento(int $usuarioId, int $id): void
 /** Contas bancárias com o saldo de cada uma. */
 function bancosComSaldo(int $usuarioId): array
 {
-    return buscarTodos('SELECT b.*, COUNT(d.id) AS movimentos, b.saldo_inicial - COALESCE(SUM(d.valor), 0) AS saldo
-        FROM contas_bancarias b LEFT JOIN despesas d ON d.conta_bancaria_id = b.id
-        WHERE b.usuario_id = ? GROUP BY b.id ORDER BY b.nome', [$usuarioId]);
+    return buscarTodos('SELECT b.*, COALESCE(m.quantos, 0) AS movimentos, b.saldo_inicial + COALESCE(m.total, 0) AS saldo
+        FROM contas_bancarias b LEFT JOIN (
+            SELECT conta, COUNT(*) AS quantos, SUM(valor) AS total FROM (
+                SELECT conta_bancaria_id AS conta, -valor AS valor FROM despesas WHERE usuario_id = ?
+                UNION ALL SELECT conta_bancaria_id, valor FROM entradas WHERE usuario_id = ?
+                UNION ALL SELECT origem_id, -valor FROM transferencias WHERE usuario_id = ?
+                UNION ALL SELECT destino_id, valor FROM transferencias WHERE usuario_id = ?
+            ) AS movimentos GROUP BY conta
+        ) AS m ON m.conta = b.id
+        WHERE b.usuario_id = ? ORDER BY b.nome', array_fill(0, 5, $usuarioId));
 }
 
 function categoriasDe(int $usuarioId, ?string $tipo = null): array
 {
     return buscarTodos('SELECT k.*,
             (SELECT COUNT(*) FROM contas_mensais m WHERE m.categoria_id = k.id) +
-            (SELECT COUNT(*) FROM despesas d WHERE d.categoria_id = k.id) AS usos
+            (SELECT COUNT(*) FROM despesas d WHERE d.categoria_id = k.id) +
+            (SELECT COUNT(*) FROM entradas n WHERE n.categoria_id = k.id) AS usos
         FROM categorias k WHERE k.usuario_id = ?' . ($tipo ? ' AND k.tipo = ?' : '') . ' ORDER BY k.tipo, k.nome',
         $tipo ? [$usuarioId, $tipo] : [$usuarioId]);
 }

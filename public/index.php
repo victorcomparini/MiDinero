@@ -5,74 +5,132 @@ $usuario = exigirLogin();
 $uid = (int) $usuario['id'];
 gerarCobrancas($uid);
 
-$pedido = is_string($_GET['mes'] ?? null) ? lerData($_GET['mes'] . '-01') : null;
-$limite = mesAtual()->modify('+1 month');
-$mes = $pedido && $pedido <= $limite ? $pedido : mesAtual();
+$bancos = bancosComSaldo($uid);
+$semana = contasDaSemana($uid);
+$gastos = gastosPorCategoria($uid, mesAtual());
+$totalGasto = array_sum(array_column($gastos, 'total'));
+$meses = movimentoPorMes($uid, 6);
+$topo = topoDaEscala(max(array_merge(array_column($meses, 'entrou'), array_column($meses, 'saiu'))));
+$categorias = array_column(categoriasDe($uid, 'despesa'), 'nome', 'id');
+$nomesBancos = array_column($bancos, 'nome', 'id');
+$banco = ultimoBanco($uid) ?: (string) array_key_first($nomesBancos);
 
-$grupos = ['atrasada' => [], 'aberta' => [], 'paga' => []];
-$falta = 0.0;
-foreach (cobrancasDoMes($uid, $mes) as $c) {
-    $c['dias'] = diasAteVencer($c['vencimento']);
-    $grupo = $c['pago_em'] ? 'paga' : ($c['dias'] < 0 ? 'atrasada' : 'aberta');
-    $grupos[$grupo][] = $c;
-    $falta += $c['pago_em'] ? 0 : (float) $c['valor'];
-}
-$emAberto = count($grupos['atrasada']) + count($grupos['aberta']);
-$temAlgo = $emAberto + count($grupos['paga']) > 0;
-$temConta = buscarUm('SELECT 1 FROM contas_mensais WHERE usuario_id = ? AND excluida_em IS NULL LIMIT 1', [$uid]);
-
-function prazo(array $c): string
+function altura(float $valor, float $maior): string
 {
-    if ($c['pago_em']) {
-        return 'Paga em ' . dataBr($c['pago_em']) . ', ' . $c['banco_pago'];
-    }
-    if ($c['dias'] < 0) {
-        return 'Atrasada em ' . plural(-$c['dias'], 'dia', 'dias');
-    }
-    return $c['dias'] === 0 ? 'Vence hoje' : ($c['dias'] === 1 ? 'Vence amanhã' : 'Vence em ' . $c['dias'] . ' dias');
+    return $maior > 0 ? number_format($valor / $maior * 100, 2, '.', '') . '%' : '0%';
 }
 
-cabecalho(primeiraMaiuscula(mesPorExtenso($mes)), $usuario, 'index.php');
-?>
-<nav class="meses" aria-label="Trocar de mês">
-    <a href="?mes=<?= $mes->modify('-1 month')->format('Y-m') ?>"><?= primeiraMaiuscula(MESES[(int) $mes->modify('-1 month')->format('n')]) ?></a>
-    <span aria-current="date"><?= primeiraMaiuscula(mesPorExtenso($mes)) ?></span>
-    <?php if ($mes < $limite): ?>
-    <a href="?mes=<?= $mes->modify('+1 month')->format('Y-m') ?>"><?= primeiraMaiuscula(MESES[(int) $mes->modify('+1 month')->format('n')]) ?></a>
-    <?php else: ?><span></span><?php endif ?>
-</nav>
+/** Primeiro número redondo acima do maior valor, para a escala do gráfico. */
+function topoDaEscala(float $maior): float
+{
+    if ($maior <= 0) {
+        return 0.0;
+    }
+    $base = 10 ** floor(log10($maior));
+    foreach ([1, 2, 4, 6, 8, 10] as $vezes) {
+        if ($vezes * $base >= $maior) {
+            return (float) ($vezes * $base);
+        }
+    }
+    return $maior;
+}
 
-<?php if ($emAberto): ?>
-<h1><?= $emAberto === 1 ? 'Falta 1 conta' : "Faltam $emAberto contas" ?>, <?= dinheiro($falta) ?></h1>
-<?php elseif ($temAlgo): ?>
-<h1>Tudo pago em <?= MESES[(int) $mes->format('n')] ?></h1>
-<?php elseif ($temConta): ?>
-<h1>Nenhuma conta neste mês</h1>
+cabecalho('Início', $usuario, 'index.php');
+?>
+<?php if (!$bancos): ?>
+<h1>Comece pelos seus bancos</h1>
+<p>Cadastre onde seu dinheiro está. Depois, registre o que gasta e o que recebe para acompanhar o saldo.</p>
+<p><a class="botao" href="bancos.php">Cadastrar banco</a></p>
 <?php else: ?>
-<h1>Cadastre sua primeira conta mensal</h1>
-<p>Aluguel, internet, luz: tudo o que vence todo mês. O MiDinero avisa por e-mail até você marcar como paga.</p>
-<p><a class="botao" href="conta.php">Cadastrar conta mensal</a></p>
+<h1 class="saldo-total"><small>Saldo em todos os bancos</small> <?= dinheiro(array_sum(array_column($bancos, 'saldo'))) ?></h1>
+<?php if (count($bancos) > 1): ?>
+<dl class="dados">
+<?php foreach ($bancos as $b): ?>
+    <div><dt><?= e($b['nome']) ?></dt><dd><?= dinheiro($b['saldo']) ?></dd></div>
+<?php endforeach ?>
+</dl>
 <?php endif ?>
 
-<?php foreach (['atrasada' => 'Atrasadas', 'aberta' => 'A vencer', 'paga' => 'Pagas'] as $grupo => $nomeGrupo): ?>
-<?php if ($grupos[$grupo]): ?>
 <section>
-    <h2><?= $nomeGrupo ?></h2>
-    <ul class="boletos">
-    <?php foreach ($grupos[$grupo] as $c): $venc = new DateTimeImmutable($c['vencimento']); ?>
-        <li class="boleto <?= $grupo ?><?= $grupo === 'aberta' && $c['dias'] <= 3 ? ' perto' : '' ?>">
-            <a class="boleto-link" href="cobranca.php?id=<?= (int) $c['id'] ?>">
-                <span class="dia"><b><?= $venc->format('d') ?></b> <?= mb_substr(MESES[(int) $venc->format('n')], 0, 3) ?></span>
-                <span class="quem"><b><?= e(primeiraMaiuscula($c['nome'])) ?></b>
-                    <span><?= e(prazo($c)) ?></span></span>
-                <span class="quanto"><?= dinheiro($c['valor_pago'] ?? $c['valor']) ?>
-                    <?php if ($c['valor_variavel'] && !$c['pago_em']): ?><small>estimado</small><?php endif ?></span>
-                <span class="acao"><?= $c['pago_em'] ? 'Pago' : 'Pagar' ?></span>
-            </a>
-        </li>
-    <?php endforeach ?>
-    </ul>
+<h2>Quanto você gastou agora?</h2>
+<?php if ($categorias): ?>
+<form method="post" action="lancamento.php?tipo=despesa" class="rapido">
+    <?= campoCsrf() ?>
+    <input type="hidden" name="data" value="<?= hoje()->format('Y-m-d') ?>">
+    <input type="hidden" name="conta_bancaria_id" value="<?= e($banco) ?>">
+    <input type="hidden" name="voltar" value="inicio">
+    <label>Valor <input name="valor" inputmode="decimal" data-dinheiro placeholder="5,00" required></label>
+    <label>Categoria <select name="categoria_id" required><?= opcoes(['' => 'Escolha'] + $categorias, '') ?></select></label>
+    <button class="botao">Lançar</button>
+</form>
+<p class="nota">Sai de <?= e($nomesBancos[$banco]) ?>, com a data de hoje. <a href="lancamento.php?tipo=despesa">Informar mais detalhes</a></p>
+<?php endif ?>
+<p><a href="lancamento.php?tipo=entrada">Registrar entrada</a></p>
 </section>
 <?php endif ?>
+
+<section>
+<h2>Contas da semana</h2>
+<?php if ($semana): ?>
+<?php listaDeBoletos($semana) ?>
+<?php else: ?>
+<p>Nada atrasado nem vencendo nos próximos 7 dias.</p>
+<?php endif ?>
+<p class="nota"><a href="contas-do-mes.php">Ver todas as contas do mês</a></p>
+</section>
+
+<?php if ($bancos): ?>
+<section>
+<h2>Gastos de <?= MESES[(int) mesAtual()->format('n')] ?></h2>
+<?php if ($gastos): ?>
+<p>Total de <b><?= dinheiro($totalGasto) ?></b>.</p>
+<ul class="barras">
+<?php foreach ($gastos as $g): ?>
+    <li><a href="lancamentos.php?tipo=despesa&amp;categoria=<?= (int) $g['id'] ?>">
+        <span class="barras-nome"><?= e($g['nome']) ?></span>
+        <span class="barras-valor"><?= dinheiro($g['total']) ?></span>
+        <span class="barras-trilho"><span style="width:<?= altura((float) $g['total'], (float) $gastos[0]['total']) ?>"></span></span>
+    </a></li>
 <?php endforeach ?>
+</ul>
+<?php else: ?>
+<p>Nenhum gasto registrado neste mês.</p>
+<?php endif ?>
+</section>
+
+<?php if ($topo > 0): ?>
+<section>
+<h2>Quanto entrou e quanto saiu</h2>
+<div class="grafico">
+    <p class="legenda"><span class="chave entrou"></span>Entrou <span class="chave saiu"></span>Saiu <small>em reais</small></p>
+    <div class="colunas" aria-hidden="true">
+        <div class="escala"><?php foreach ([1, 0.5] as $parte): ?><span style="top:<?= (1 - $parte) * 100 ?>%"><?= number_format($topo * $parte, $topo < 10 ? 2 : 0, ',', '.') ?></span><?php endforeach ?></div>
+    <?php foreach ($meses as $m): $nomeMes = mb_substr(MESES[(int) $m['mes']->format('n')], 0, 3); ?>
+        <div class="coluna-mes" tabindex="-1">
+            <div class="par">
+                <span class="entrou" style="height:<?= altura($m['entrou'], $topo) ?>"></span>
+                <span class="saiu" style="height:<?= altura($m['saiu'], $topo) ?>"></span>
+            </div>
+            <span><?= $nomeMes ?></span>
+            <div class="dica"><b><?= primeiraMaiuscula(mesPorExtenso($m['mes'])) ?></b>
+                <span><span class="chave entrou"></span>Entrou <?= dinheiro($m['entrou']) ?></span>
+                <span><span class="chave saiu"></span>Saiu <?= dinheiro($m['saiu']) ?></span></div>
+        </div>
+    <?php endforeach ?>
+    </div>
+    <details>
+        <summary>Ver os valores em tabela</summary>
+        <div class="rolagem"><table>
+            <thead><tr><th scope="col">Mês</th><th scope="col">Entrou</th><th scope="col">Saiu</th><th scope="col">Sobrou</th></tr></thead>
+            <tbody>
+            <?php foreach (array_reverse($meses) as $m): ?>
+                <tr><th scope="row"><?= $m['mes']->format('m/Y') ?></th><td><?= dinheiro($m['entrou']) ?></td><td><?= dinheiro($m['saiu']) ?></td><td><?= dinheiro($m['entrou'] - $m['saiu']) ?></td></tr>
+            <?php endforeach ?>
+            </tbody>
+        </table></div>
+    </details>
+</div>
+</section>
+<?php endif ?>
+<?php endif ?>
 <?php rodape();

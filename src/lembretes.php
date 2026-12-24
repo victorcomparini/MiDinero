@@ -103,7 +103,7 @@ function processarLembretes(array $usuario): array
                     $tabela[] = ['Total', dinheiro($total)];
                     enviarEmail($usuario['email'], $usuario['nome'], $assunto,
                         [count($contas) === 1 ? 'Falta pagar 1 conta nos próximos 7 dias.' : 'Faltam pagar ' . count($contas) . ' contas nos próximos 7 dias.'],
-                        'Ver minhas contas', config('url_base') . '/index.php', $tabela);
+                        'Ver minhas contas', config('url_base') . '/contas-do-mes.php', $tabela);
                 });
             if ($situacao) {
                 $feitos[] = [$situacao, $assunto];

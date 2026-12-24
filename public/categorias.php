@@ -24,6 +24,7 @@ if (recebeuPost()) {
         transacao(function () use ($uid, $id, $destino, $outras): void {
             if (isset($outras[$destino])) {
                 executar('UPDATE contas_mensais SET categoria_id = ? WHERE categoria_id = ? AND usuario_id = ?', [$destino, $id, $uid]);
+                executar('UPDATE entradas SET categoria_id = ? WHERE categoria_id = ? AND usuario_id = ?', [$destino, $id, $uid]);
                 executar('UPDATE despesas SET categoria_id = ? WHERE categoria_id = ? AND usuario_id = ?', [$destino, $id, $uid]);
             }
             executar('DELETE FROM categorias WHERE id = ? AND usuario_id = ?', [$id, $uid]);
@@ -59,7 +60,7 @@ if (recebeuPost()) {
 }
 $v = $erros ? ['nome' => campo('nome'), 'cor' => campo('cor'), 'tipo' => campo('tipo')] : ($atual ?? ['nome' => '', 'cor' => '#0d5c63', 'tipo' => 'despesa']);
 
-cabecalho('Categorias', $usuario, 'categorias.php');
+cabecalho('Categorias', $usuario, 'ajustes.php');
 ?>
 <h1>Categorias</h1>
 <?php foreach (['despesa' => 'De despesa', 'entrada' => 'De entrada'] as $tipo => $titulo): ?>
