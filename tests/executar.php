@@ -106,6 +106,34 @@ conferir('pagar desconta do banco', 1150.0, (float) bancosComSaldo($ana)[0]['sal
 desfazerPagamento($ana, $dezembro);
 conferir('desfazer devolve o saldo', 3000.0, (float) bancosComSaldo($ana)[0]['saldo']);
 
+// Lançamentos e transferências
+executar("INSERT INTO contas_bancarias (usuario_id, nome, saldo_inicial) VALUES (?, 'Reserva', 0)", [$ana]);
+$reserva = ultimoId();
+$categoriaEntrada = (int) categoriasDe($ana, 'entrada')[0]['id'];
+salvarLancamento($ana, 'despesa', 0, ['valor' => '5.00', 'data' => '2027-01-10', 'categoria_id' => $categoriaAna,
+    'conta_bancaria_id' => $bancoAna, 'descricao' => 'Água', 'forma' => 'pix']);
+$agua = ultimoId();
+salvarLancamento($ana, 'entrada', 0, ['valor' => '1000.00', 'data' => '2027-01-05', 'categoria_id' => $categoriaEntrada,
+    'conta_bancaria_id' => $bancoAna, 'origem' => 'Empresa', 'motivo' => 'Salário']);
+salvarLancamento($ana, 'transferencia', 0, ['valor' => '300.00', 'data' => '2027-01-06', 'origem_id' => $bancoAna, 'destino_id' => $reserva, 'descricao' => '']);
+conferir('saldo de cada banco', ['Corrente' => 3695.0, 'Reserva' => 300.0], array_map('floatval', array_column(bancosComSaldo($ana), 'saldo', 'nome')));
+$janeiro = ['de' => '2027-01-01', 'ate' => '2027-01-31', 'tipo' => '', 'categoria' => '', 'banco' => '', 'forma' => ''];
+$resumo = resumirLancamentos($ana, $janeiro);
+conferir('transferência não conta como gasto nem ganho', [3, 1000.0, 5.0], [$resumo['quantos'], (float) $resumo['entrou'], (float) $resumo['saiu']]);
+$achados = fn (array $filtro): string => implode(' ', array_column(listarLancamentos($ana, array_merge($janeiro, $filtro), 1, 50), 'tipo'));
+conferir('lista do mais novo para o mais antigo', 'despesa transferencia entrada', $achados([]));
+conferir('filtro por banco inclui o destino da transferência', 'transferencia', $achados(['banco' => $reserva]));
+conferir('filtro por forma', 'despesa', $achados(['forma' => 'pix']));
+conferir('filtro por categoria', 'entrada', $achados(['categoria' => $categoriaEntrada]));
+conferir('filtro sem resultado possível', '', $achados(['tipo' => 'transferencia', 'forma' => 'pix']));
+conferir('outro usuário não vê lançamentos', 0, resumirLancamentos($beto, $janeiro)['quantos']);
+excluirLancamento($beto, 'despesa', $agua);
+conferir('outro usuário não exclui a despesa', true, buscarLancamento($ana, 'despesa', $agua) !== null);
+conferir('o banco de dados recusa transferir para banco de outro usuário', true, recusado(fn () => salvarLancamento($beto, 'transferencia', 0,
+    ['valor' => '1.00', 'data' => '2027-01-06', 'origem_id' => $bancoAna, 'destino_id' => $reserva, 'descricao' => ''])));
+$meses = movimentoPorMes($ana, 2);
+conferir('entrou e saiu por mês', [0.0, 0.0, 1000.0, 5.0], [$meses[0]['entrou'], $meses[0]['saiu'], $meses[1]['entrou'], $meses[1]['saiu']]);
+
 // Falha no envio: tenta de novo, sem duplicar o que já saiu
 $quebrar = function (): void {
     throw new RuntimeException('Falha proposital do teste');
@@ -119,7 +147,8 @@ conferir('não envia duas vezes', null, enviarUmaVez($usuarioAna, 'teste:1', 'Te
 // Exclusão
 excluirUsuario($ana);
 conferir('excluir apaga tudo do usuário', 0, (int) buscarUm('SELECT (SELECT COUNT(*) FROM despesas) + (SELECT COUNT(*) FROM cobrancas)
-    + (SELECT COUNT(*) FROM contas_mensais) + (SELECT COUNT(*) FROM contas_bancarias) AS n')['n']);
+    + (SELECT COUNT(*) FROM contas_mensais) + (SELECT COUNT(*) FROM contas_bancarias)
+    + (SELECT COUNT(*) FROM entradas) + (SELECT COUNT(*) FROM transferencias) AS n')['n']);
 conferir('excluir não afeta os outros', count(CATEGORIAS_INICIAIS), count(categoriasDe($beto)));
 
 // Limpa o que os testes criaram
