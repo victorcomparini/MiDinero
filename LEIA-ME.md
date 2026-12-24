@@ -1,0 +1,116 @@
+# MiDinero
+
+[![Testes](https://github.com/victorcomparini/MiDinero/actions/workflows/testes.yml/badge.svg)](https://github.com/victorcomparini/MiDinero/actions/workflows/testes.yml)
+
+[English](README.md) | **Português**
+
+Sistema web de finanças pessoais que não deixa você esquecer de pagar uma conta: ele cobra por e-mail até a conta ser marcada como paga.
+
+![Tela do mês, com contas atrasadas, a vencer e pagas](docs/mes.png)
+
+## Como funciona
+
+1. Você cadastra uma conta mensal, como o aluguel, e escolhe quantos dias antes quer ser avisado.
+2. Todo dia chega um e-mail só daquela conta, com o aviso no título: "Você tem 3 dias para o vencimento do aluguel".
+3. Se passar do dia, a cobrança continua: "Seu aluguel está atrasado em 2 dias".
+4. Você marca como paga e os avisos param até o mês seguinte.
+
+Uma vez por semana, um resumo lista tudo o que vence nos 7 dias seguintes.
+
+## O que já faz
+
+- Cadastro com confirmação de e-mail, login e recuperação de senha
+- Contas mensais de valor fixo ou variável, com lembrete individual
+- Vários bancos, com saldo de cada um e a soma de todos
+- Categorias personalizadas
+- Exportação dos dados em CSV e exclusão completa da conta
+- Telas para computador e celular, com modo escuro
+
+## Próximas fases
+
+- [x] Fase 1: acesso, bancos, categorias, contas mensais e lembretes
+- [ ] Fase 2: despesas, entradas e transferências entre bancos
+- [ ] Fase 3: cartão de crédito e faturas
+- [ ] Fase 4: poupança e simulador de rendimento
+- [ ] Fase 5: dashboards montados pelo usuário
+- [ ] Fase 6: projetos de compra com acompanhamento de preço
+
+## Tecnologia
+
+PHP 8 sem framework, MySQL ou MariaDB, JavaScript e CSS puros. A única biblioteca é o [PHPMailer](https://github.com/PHPMailer/PHPMailer), incluído no projeto.
+
+## Instalar no XAMPP
+
+Precisa do PHP 8.0 ou mais novo.
+
+1. Dentro de `C:\xampp\htdocs`, baixe o projeto: `git clone https://github.com/victorcomparini/MiDinero.git`
+2. Na pasta `config`, copie `config.exemplo.php` com o nome `config.php`.
+3. No painel do XAMPP, ligue o Apache e o MySQL.
+4. Dê dois cliques em `instalar.bat`. Ele cria o banco `midinero` e não apaga dados se rodar de novo.
+5. Abra http://localhost/MiDinero e crie sua conta.
+6. O link de confirmação aparece em http://localhost/MiDinero/emails-locais.php
+
+Se o seu MySQL tem senha ou o Apache usa outra porta, ajuste `config/config.php`.
+
+## Testar os lembretes
+
+Por padrão o sistema está em modo de teste: os e-mails ficam guardados em vez de serem enviados.
+No Prompt de Comando, dentro da pasta do projeto, simule qualquer data:
+
+    enviar-lembretes.bat "2027-01-07 09:00"
+
+O teste não altera o banco de dados. Sem a data, a rotina roda valendo para agora.
+
+## Enviar e-mails de verdade
+
+Em `config/config.php`, preencha `remetente` e o bloco `smtp` com os dados do e-mail do seu domínio
+e troque `'modo' => 'arquivo'` por `'modo' => 'smtp'`.
+
+## Agendar a rotina, de hora em hora
+
+No Windows, para usar enquanto o sistema está no seu computador (só envia com ele ligado e o MySQL aberto):
+
+    schtasks /create /tn "MiDinero lembretes" /sc hourly /tr "C:\xampp\htdocs\MiDinero\enviar-lembretes.bat"
+
+Na hospedagem, crie um cron de hora em hora:
+
+    0 * * * * php /caminho/do/MiDinero/bin/lembretes.php
+
+A tela Ajustes mostra quando a rotina rodou pela última vez e se algum envio falhou.
+
+## Publicar na hospedagem
+
+1. Aponte o domínio para a pasta `public`. Se não for possível, o `.htaccess` da raiz já faz esse papel no Apache.
+2. Em `config/config.php`, use `'ambiente' => 'producao'`, o endereço com `https://`, os dados do banco e o SMTP.
+3. Rode `php bin/instalar.php`.
+
+## Segurança
+
+- Toda consulta filtra pelo usuário da sessão, e as chaves estrangeiras incluem o usuário: o próprio banco recusa ligar um registro de uma pessoa ao de outra.
+- Senhas e links de uso único ficam guardados somente como hash.
+- Consultas preparadas, token CSRF em todos os formulários, saída escapada e Content Security Policy.
+- Limite de tentativas de login, e trocar a senha encerra as outras sessões.
+- Só a pasta `public` é servida pelo navegador.
+
+## Rodar os testes
+
+Os testes usam um banco separado, `midinero_teste`, que é apagado e recriado a cada execução:
+
+    php tests/executar.php
+
+## Pastas
+
+| Pasta | Conteúdo |
+| --- | --- |
+| `public` | Páginas, estilo e JavaScript. É a única que o navegador acessa |
+| `src` | Regras do sistema |
+| `banco` | Mudanças no banco de dados, em ordem |
+| `bin` | Instalador e rotina de lembretes |
+| `config` | Configuração e senhas |
+| `armazenamento` | E-mails de teste e registro de erros |
+| `lib` | PHPMailer 6.10.0 |
+| `tests` | Testes automáticos |
+
+## Licença
+
+[MIT](LICENSE). O PHPMailer, em `lib/PHPMailer`, segue a [LGPL 2.1](lib/PHPMailer/LICENSE).

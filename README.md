@@ -1,0 +1,107 @@
+# MiDinero
+
+[![Tests](https://github.com/victorcomparini/MiDinero/actions/workflows/testes.yml/badge.svg)](https://github.com/victorcomparini/MiDinero/actions/workflows/testes.yml)
+
+**English** | [Português](LEIA-ME.md)
+
+A personal finance web app that won't let you forget a bill: it keeps emailing you until you mark the bill as paid.
+
+![Month view with overdue, upcoming and paid bills](docs/mes.png)
+
+The interface is in Brazilian Portuguese, and so are the code and its comments.
+
+## How it works
+
+1. You add a monthly bill, such as rent, and choose how many days in advance to be reminded.
+2. Each bill sends its own daily email, with the reminder in the subject line: "You have 3 days until the rent is due".
+3. If the due date passes, the emails continue: "Your rent is 2 days overdue".
+4. You mark it as paid and the emails stop until next month.
+
+Once a week, a summary lists everything due in the following 7 days.
+
+| Adding a bill | On a phone |
+| --- | --- |
+| ![Form for adding a monthly bill, with a preview of the email subjects](docs/conta.png) | ![Month view on a phone](docs/celular.png) |
+
+## Features
+
+- Sign-up with email confirmation, login and password recovery
+- Monthly bills with fixed or variable amounts, each with its own reminder
+- Multiple bank accounts, with individual and combined balances
+- Custom categories
+- CSV export and full account deletion
+- Desktop and mobile layouts, with dark mode
+
+## Roadmap
+
+- [x] Phase 1: accounts, banks, categories, monthly bills and reminders
+- [ ] Phase 2: expenses, income and transfers between banks
+- [ ] Phase 3: credit cards and statements
+- [ ] Phase 4: savings and a yield simulator
+- [ ] Phase 5: user-built dashboards
+- [ ] Phase 6: purchase projects with price tracking
+
+## Tech stack
+
+PHP 8 with no framework, MySQL or MariaDB, and plain JavaScript and CSS. The only library is [PHPMailer](https://github.com/PHPMailer/PHPMailer), bundled with the project.
+
+## Getting started
+
+You need PHP 8.0 or newer, MySQL or MariaDB, and Apache with `mod_rewrite`. XAMPP includes all of them.
+
+1. Clone the project into your web root (`C:\xampp\htdocs` on XAMPP):
+
+       git clone https://github.com/victorcomparini/MiDinero.git
+
+2. Copy `config/config.exemplo.php` to `config/config.php` and adjust the database settings if needed.
+3. With the database server running, create the tables:
+
+       php bin/instalar.php
+
+   On Windows with XAMPP, double-click `instalar.bat` instead.
+4. Open http://localhost/MiDinero and create an account.
+
+The app starts in test mode: emails are stored rather than sent, and you can read them at http://localhost/MiDinero/emails-locais.php. The confirmation link shows up there.
+
+To see which reminders would go out on any given date, without changing the database:
+
+    php bin/lembretes.php "2027-01-07 09:00"
+
+### Sending real emails
+
+Fill in the `smtp` block in `config/config.php`, set `'modo' => 'smtp'`, and run the reminder script every hour:
+
+    0 * * * * php /path/to/MiDinero/bin/lembretes.php
+
+## Security
+
+- Every query filters by the logged-in user, and foreign keys include the user ID, so the database itself refuses to link one person's record to another's.
+- Passwords and single-use links are stored only as hashes.
+- Prepared statements, CSRF tokens on every form, escaped output and a Content Security Policy.
+- Login attempts are limited, and changing the password ends all other sessions.
+- Only the `public` folder is served to the browser.
+
+## Tests
+
+The tests use a separate database, `midinero_teste`, which is dropped and recreated on every run:
+
+    php tests/executar.php
+
+GitHub Actions runs them on several PHP versions for every push.
+
+## Project structure
+
+| Folder | Contents |
+| --- | --- |
+| `public` | Pages, styles and JavaScript. The only folder the browser can reach |
+| `src` | Application logic |
+| `banco` | Database migrations, in order |
+| `bin` | Installer and reminder script |
+| `config` | Settings and credentials (`config.php` is never committed) |
+| `armazenamento` | Test emails and error log |
+| `tests` | Automated tests |
+| `lib` | PHPMailer 6.10.0 |
+
+## License
+
+[MIT](LICENSE). PHPMailer, in `lib/PHPMailer`, is licensed under the [LGPL 2.1](lib/PHPMailer/LICENSE).
