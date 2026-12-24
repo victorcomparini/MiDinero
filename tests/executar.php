@@ -1,0 +1,129 @@
+<?php
+// Roda todos os testes: php tests/executar.php
+declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli') {
+    exit;
+}
+putenv('MIDINERO_CONFIG=' . __DIR__ . '/config.php');
+require __DIR__ . '/../src/inicio.php';
+
+$falhas = 0;
+
+function conferir(string $nome, $esperado, $obtido): void
+{
+    global $falhas;
+    if ($esperado === $obtido) {
+        echo "ok     $nome\n";
+        return;
+    }
+    $falhas++;
+    echo "FALHA  $nome\n       esperado: " . var_export($esperado, true) . "\n       obtido:   " . var_export($obtido, true) . "\n";
+}
+
+function recusado(callable $acao): bool
+{
+    try {
+        $acao();
+        return false;
+    } catch (PDOException $erro) {
+        return true;
+    }
+}
+
+// Banco novo, criado pelo mesmo instalador que o usuário roda.
+conexao(true)->exec('DROP DATABASE IF EXISTS midinero_teste');
+exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(RAIZ . '/bin/instalar.php'), $saida, $codigo);
+conferir('instalador cria o banco', 0, $codigo);
+$emailsAntes = glob(RAIZ . '/armazenamento/emails/*.json') ?: [];
+
+// Valores em dinheiro
+foreach (['1.234,56' => '1234.56', '1234.56' => '1234.56', '1.234' => '1234.00', 'R$ 50' => '50.00', '0,5' => '0.50',
+    'abc' => null, '1,234.56' => null, '-5' => null] as $texto => $esperado) {
+    conferir("lê o valor $texto", $esperado, lerDinheiro((string) $texto));
+}
+conferir('aceita saldo negativo', '-10.00', lerDinheiro('-10', true));
+
+// Datas
+conferir('dia 31 vence dia 28 em fevereiro', '2027-02-28', vencimentoNoMes(new DateTimeImmutable('2027-02-01'), 31)->format('Y-m-d'));
+conferir('dia 31 vence dia 29 em ano bissexto', '2028-02-29', vencimentoNoMes(new DateTimeImmutable('2028-02-01'), 31)->format('Y-m-d'));
+
+// Títulos
+conferir('título antes', 'Você tem 3 dias para o vencimento do aluguel', tituloDoLembrete('aluguel', 'm', 3));
+conferir('título na véspera', 'Você tem 1 dia para o vencimento da internet', tituloDoLembrete('internet', 'f', 1));
+conferir('título no dia', 'Seu aluguel vence hoje', tituloDoLembrete('aluguel', 'm', 0));
+conferir('título em atraso', 'Sua internet está atrasada em 2 dias', tituloDoLembrete('internet', 'f', -2));
+
+// Dois usuários
+agora(new DateTimeImmutable('2026-12-24 00:00'));
+$ana = (int) criarUsuario('Ana', 'ana@example.com', 'senha-de-teste');
+$beto = (int) criarUsuario('Beto', 'beto@example.com', 'senha-de-teste');
+conferir('e-mail repetido é recusado', null, criarUsuario('Outra', 'ana@example.com', 'senha-de-teste'));
+$categoriaAna = (int) categoriasDe($ana, 'despesa')[0]['id'];
+executar("INSERT INTO contas_bancarias (usuario_id, nome, saldo_inicial) VALUES (?, 'Corrente', 3000)", [$ana]);
+$bancoAna = ultimoId();
+$aluguel = ['nome' => 'aluguel', 'genero' => 'm', 'valor' => '1850.00', 'valor_variavel' => 0, 'dia_vencimento' => 31,
+    'categoria_id' => $categoriaAna, 'lembrete_ativo' => 1, 'dias_antecedencia' => 2, 'primeiro_mes' => '2026-12-01'];
+salvarContaMensal($ana, 0, $aluguel);
+gerarCobrancas($ana);
+gerarCobrancas($ana);
+$cobrancas = buscarTodos('SELECT * FROM cobrancas WHERE usuario_id = ? ORDER BY vencimento', [$ana]);
+conferir('uma cobrança por mês, sem repetir', ['2026-12-31', '2027-01-31'], array_column($cobrancas, 'vencimento'));
+$dezembro = (int) $cobrancas[0]['id'];
+
+// Isolamento
+conferir('outro usuário não vê a cobrança', null, buscarCobranca($beto, $dezembro));
+conferir('outro usuário não paga a cobrança', false, pagarCobranca($beto, $dezembro, $bancoAna, agora(), '1.00'));
+conferir('o banco de dados recusa categoria de outro usuário', true,
+    recusado(fn () => salvarContaMensal($beto, 0, $aluguel)));
+
+// Ciclo do aluguel, hora a hora
+$usuarioAna = buscarUm('SELECT * FROM usuarios WHERE id = ?', [$ana]);
+$linha = [];
+for ($d = agora(); $d < new DateTimeImmutable('2027-01-31'); $d = $d->modify('+1 hour')) {
+    agora($d);
+    if ($d->format('Y-m-d H') === '2027-01-02 12') {
+        pagarCobranca($ana, $dezembro, $bancoAna, $d, '1850.00');
+    }
+    foreach (processarLembretes($usuarioAna) as [$situacao, $assunto]) {
+        $linha[] = $d->format('d/m H\h') . " $assunto";
+    }
+}
+conferir('avisa, cobra o atraso, para ao pagar e volta no mês seguinte', [
+    '27/12 18h Você tem contas não pagas que irão vencer essa semana',
+    '29/12 08h Você tem 2 dias para o vencimento do aluguel',
+    '30/12 08h Você tem 1 dia para o vencimento do aluguel',
+    '31/12 08h Seu aluguel vence hoje',
+    '01/01 08h Seu aluguel está atrasado em 1 dia',
+    '02/01 08h Seu aluguel está atrasado em 2 dias',
+    '24/01 18h Você tem contas não pagas que irão vencer essa semana',
+    '29/01 08h Você tem 2 dias para o vencimento do aluguel',
+    '30/01 08h Você tem 1 dia para o vencimento do aluguel',
+], $linha);
+
+// Saldo
+conferir('pagar desconta do banco', 1150.0, (float) bancosComSaldo($ana)[0]['saldo']);
+desfazerPagamento($ana, $dezembro);
+conferir('desfazer devolve o saldo', 3000.0, (float) bancosComSaldo($ana)[0]['saldo']);
+
+// Falha no envio: tenta de novo, sem duplicar o que já saiu
+$quebrar = function (): void {
+    throw new RuntimeException('Falha proposital do teste');
+};
+$nada = function (): void {
+};
+conferir('registra a falha', 'falha', enviarUmaVez($usuarioAna, 'teste:1', 'Teste', $quebrar));
+conferir('tenta de novo depois da falha', 'enviado', enviarUmaVez($usuarioAna, 'teste:1', 'Teste', $nada));
+conferir('não envia duas vezes', null, enviarUmaVez($usuarioAna, 'teste:1', 'Teste', $nada));
+
+// Exclusão
+excluirUsuario($ana);
+conferir('excluir apaga tudo do usuário', 0, (int) buscarUm('SELECT (SELECT COUNT(*) FROM despesas) + (SELECT COUNT(*) FROM cobrancas)
+    + (SELECT COUNT(*) FROM contas_mensais) + (SELECT COUNT(*) FROM contas_bancarias) AS n')['n']);
+conferir('excluir não afeta os outros', count(CATEGORIAS_INICIAIS), count(categoriasDe($beto)));
+
+// Limpa o que os testes criaram
+array_map('unlink', array_diff(glob(RAIZ . '/armazenamento/emails/*.json') ?: [], $emailsAntes));
+conexao()->exec('DROP DATABASE midinero_teste');
+echo $falhas ? "\n$falhas falhas.\n" : "\nTudo certo.\n";
+exit($falhas ? 1 : 0);
