@@ -6,7 +6,7 @@
 
 A personal finance web app that won't let you forget a bill: it keeps emailing you until you mark the bill as paid.
 
-![Month view with overdue, upcoming and paid bills](docs/mes.png)
+![Home page with balances, quick expense entry, bills due this week and monthly charts](docs/inicio.png)
 
 The interface is in Brazilian Portuguese, and so are the code and its comments.
 
@@ -19,14 +19,18 @@ The interface is in Brazilian Portuguese, and so are the code and its comments.
 
 Once a week, a summary lists everything due in the following 7 days.
 
-| Adding a bill | On a phone |
-| --- | --- |
-| ![Form for adding a monthly bill, with a preview of the email subjects](docs/conta.png) | ![Month view on a phone](docs/celular.png) |
+| Bills of the month | Adding a bill | On a phone |
+| --- | --- | --- |
+| ![Overdue, upcoming and paid bills](docs/mes.png) | ![Form for adding a monthly bill, with a preview of the email subjects](docs/conta.png) | ![Home page on a phone](docs/celular.png) |
 
 ## Features
 
 - Sign-up with email confirmation, login and password recovery
 - Monthly bills with fixed or variable amounts, each with its own reminder
+- Expenses and income, with an expense logged in seconds by typing just the amount and category
+- Transfers between your own banks, which never count as spending
+- Transactions filtered by period, type, category, bank and payment method
+- Home page with balances, bills due this week, spending by category, and income versus spending by month
 - Multiple bank accounts, with individual and combined balances
 - Custom categories
 - CSV export and full account deletion
@@ -35,7 +39,7 @@ Once a week, a summary lists everything due in the following 7 days.
 ## Roadmap
 
 - [x] Phase 1: accounts, banks, categories, monthly bills and reminders
-- [ ] Phase 2: expenses, income and transfers between banks
+- [x] Phase 2: expenses, income and transfers between banks
 - [ ] Phase 3: credit cards and statements
 - [ ] Phase 4: savings and a yield simulator
 - [ ] Phase 5: user-built dashboards
@@ -66,6 +70,10 @@ The app starts in test mode: emails are stored rather than sent, and you can rea
 To see which reminders would go out on any given date, without changing the database:
 
     php bin/lembretes.php "2027-01-07 09:00"
+
+### Updating
+
+Run `git pull`, then `php bin/instalar.php` again. It applies only the missing database changes and keeps your data.
 
 ### Sending real emails
 
