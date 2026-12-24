@@ -1,0 +1,4 @@
+# Toda requisição vai para a pasta public. As outras pastas nunca são servidas.
+Options -Indexes
+RewriteEngine On
+RewriteRule ^(?!public/)(.*)$ public/$1 [L]

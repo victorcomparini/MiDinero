@@ -1,0 +1,10 @@
+# Senhas e dados locais
+config/config.php
+armazenamento/*
+!armazenamento/.htaccess
+
+# Editores e sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

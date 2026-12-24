@@ -1,0 +1,37 @@
+<?php
+require __DIR__ . '/../src/inicio.php';
+
+$usuario = exigirLogin();
+$consultas = [
+    'contas' => 'SELECT m.nome AS Conta, k.nome AS Categoria, m.valor AS Valor, m.dia_vencimento AS Dia, m.dias_antecedencia AS "Dias de aviso"
+        FROM contas_mensais m JOIN categorias k ON k.id = m.categoria_id WHERE m.usuario_id = ? AND m.excluida_em IS NULL ORDER BY m.nome',
+    'cobrancas' => 'SELECT m.nome AS Conta, c.vencimento AS Vencimento, c.valor AS Valor, c.pago_em AS "Pago em"
+        FROM cobrancas c JOIN contas_mensais m ON m.id = c.conta_mensal_id WHERE c.usuario_id = ? ORDER BY c.vencimento',
+    'despesas' => 'SELECT d.data AS Data, d.descricao AS "Descrição", k.nome AS Categoria, b.nome AS Banco, d.valor AS Valor
+        FROM despesas d JOIN categorias k ON k.id = d.categoria_id JOIN contas_bancarias b ON b.id = d.conta_bancaria_id WHERE d.usuario_id = ? ORDER BY d.data',
+    'bancos' => 'SELECT nome AS Nome, banco AS Banco, saldo_inicial AS "Saldo inicial" FROM contas_bancarias WHERE usuario_id = ? ORDER BY nome',
+    'categorias' => 'SELECT nome AS Nome, tipo AS Tipo, cor AS Cor FROM categorias WHERE usuario_id = ? ORDER BY tipo, nome',
+];
+$dados = is_string($_GET['dados'] ?? null) ? $_GET['dados'] : '';
+if (!isset($consultas[$dados])) {
+    naoEncontrado();
+}
+$linhas = buscarTodos($consultas[$dados], [$usuario['id']]);
+
+header('Content-Type: text/csv; charset=utf-8');
+header('Content-Disposition: attachment; filename="midinero-' . $dados . '.csv"');
+$saida = fopen('php://output', 'w');
+fwrite($saida, "\xEF\xBB\xBF"); // Para o Excel reconhecer os acentos.
+if ($linhas) {
+    fputcsv($saida, array_keys($linhas[0]), ';', '"', '');
+}
+foreach ($linhas as $linha) {
+    fputcsv($saida, array_map(function ($valor): string {
+        $valor = (string) $valor;
+        if (preg_match('/^-?\d+\.\d{2}$/', $valor)) {
+            return str_replace('.', ',', $valor);
+        }
+        // Impede que o Excel execute um texto como fórmula.
+        return preg_match('/^[=+\-@\t\r]/', $valor) ? "'" . $valor : $valor;
+    }, $linha), ';', '"', '');
+}

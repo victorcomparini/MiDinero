@@ -1,0 +1,85 @@
+<?php
+declare(strict_types=1);
+
+const MENU = ['index.php' => 'Este mês', 'contas.php' => 'Contas', 'bancos.php' => 'Bancos', 'categorias.php' => 'Categorias', 'ajustes.php' => 'Ajustes'];
+
+function cabecalho(string $titulo, ?array $usuario = null, string $ativo = ''): void
+{
+    $versao = (string) @filemtime(RAIZ . '/public/assets/estilo.css');
+    ?><!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?= e($titulo) ?> | MiDinero</title>
+<link rel="icon" href="assets/icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/estilo.css?v=<?= e($versao) ?>">
+<script src="assets/app.js?v=<?= e($versao) ?>" defer></script>
+</head>
+<body class="<?= $usuario ? 'com-menu' : 'sem-menu' ?>">
+<?php if ($usuario): ?>
+<header class="topo">
+    <a class="marca" href="index.php">MiDinero</a>
+    <nav class="menu" aria-label="Principal">
+        <?php foreach (MENU as $pagina => $nome): ?>
+        <a href="<?= $pagina ?>"<?= $pagina === $ativo ? ' aria-current="page"' : '' ?>><?= $nome ?></a>
+        <?php endforeach ?>
+    </nav>
+    <form method="post" action="sair.php"><?= campoCsrf() ?><button class="link">Sair</button></form>
+</header>
+<?php endif ?>
+<main>
+<?php if (!$usuario): ?><p class="marca marca-grande">MiDinero</p><?php endif ?>
+<?php mostrarAvisos();
+}
+
+function mostrarAvisos(): void
+{
+    foreach ($_SESSION['avisos'] ?? [] as [$tipo, $texto]) {
+        echo '<p class="aviso aviso-' . e($tipo) . '" role="' . ($tipo === 'erro' ? 'alert' : 'status') . '">' . e($texto) . '</p>';
+    }
+    unset($_SESSION['avisos']);
+}
+
+/** Erros de um formulário, mostrados no topo dele. */
+function mostrarErros(array $erros): void
+{
+    if ($erros) {
+        echo '<div class="aviso aviso-erro" role="alert"><ul>';
+        foreach ($erros as $erro) {
+            echo '<li>' . e($erro) . '</li>';
+        }
+        echo '</ul></div>';
+    }
+}
+
+function rodape(): void
+{
+    if (emailsLocaisDisponiveis()) {
+        echo '<p class="nota-local">Modo de teste: os e-mails não são enviados. <a href="emails-locais.php">Ver e-mails guardados</a></p>';
+    }
+    echo "</main>\n</body>\n</html>";
+}
+
+function paginaDeErro(int $codigo, string $titulo, string $texto): void
+{
+    http_response_code($codigo);
+    cabecalho($titulo);
+    echo '<h1>' . e($titulo) . '</h1><p>' . e($texto) . '</p><p><a href="index.php">Ir para o início</a></p>';
+    rodape();
+    exit;
+}
+
+function naoEncontrado(): void
+{
+    paginaDeErro(404, 'Não encontrado', 'Este registro não existe ou foi excluído.');
+}
+
+function opcoes(array $itens, $escolhido): string
+{
+    $html = '';
+    foreach ($itens as $valor => $texto) {
+        $html .= '<option value="' . e($valor) . '"' . ((string) $valor === (string) $escolhido ? ' selected' : '') . '>' . e($texto) . '</option>';
+    }
+    return $html;
+}
