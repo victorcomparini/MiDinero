@@ -11,7 +11,7 @@ $mes = $pedido && $pedido <= $limite ? $pedido : mesAtual();
 
 $grupos = ['atrasada' => [], 'aberta' => [], 'paga' => []];
 $falta = 0.0;
-foreach (cobrancasDoMes($uid, $mes) as $c) {
+foreach (contasDoMes($uid, $mes) as $c) {
     $grupo = $c['pago_em'] ? 'paga' : (diasAteVencer($c['vencimento']) < 0 ? 'atrasada' : 'aberta');
     $grupos[$grupo][] = $c;
     $falta += $c['pago_em'] ? 0 : (float) $c['valor'];

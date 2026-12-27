@@ -115,7 +115,7 @@ cabecalho('Ajustes', $usuario, 'ajustes.php');
 <p>Baixar em CSV:
     <a href="exportar.php?dados=contas">contas mensais</a>, <a href="exportar.php?dados=cobrancas">cobranças</a>,
     <a href="exportar.php?dados=despesas">despesas</a>, <a href="exportar.php?dados=entradas">entradas</a>,
-    <a href="exportar.php?dados=transferencias">transferências</a>, <a href="exportar.php?dados=bancos">bancos</a>,
+    <a href="exportar.php?dados=transferencias">transferências</a>, <a href="exportar.php?dados=faturas">faturas</a>, <a href="exportar.php?dados=bancos">bancos</a>,
     <a href="exportar.php?dados=categorias">categorias</a>.</p>
 </section>
 

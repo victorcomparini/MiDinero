@@ -12,19 +12,46 @@ if (!empty($atual['cobranca_id'])) {
     redirecionar('cobranca.php?id=' . $atual['cobranca_id']);
 }
 $bancos = array_column(bancosComSaldo($uid), 'nome', 'id');
+$meios = $tipo === 'despesa' ? meiosDePagamento($uid) : [];
+// Compra com parcela em fatura paga: só dá para mudar a descrição e a categoria.
+$travada = $atual && $tipo === 'despesa' && compraTemFaturaPaga($uid, $id);
 $categorias = $tipo === 'transferencia' ? [] : array_column(categoriasDe($uid, $tipo), 'nome', 'id');
 $nome = TIPOS_LANCAMENTO[$tipo];
 $erros = [];
 
 if (recebeuPost()) {
     if ($atual && campo('acao') === 'excluir') {
-        excluirLancamento($uid, $tipo, $id);
+        try {
+            excluirLancamento($uid, $tipo, $id);
+        } catch (FaturaPaga $erro) {
+            avisar($erro->getMessage(), 'erro');
+            redirecionar("lancamento.php?tipo=$tipo&id=$id");
+        }
         avisar($nome . ' excluída.');
         redirecionar('lancamentos.php?mes=' . substr($atual['data'], 0, 7));
     }
-    [$d, $erros] = lerLancamento($tipo, $bancos, $categorias);
-    if (!$erros) {
-        salvarLancamento($uid, $tipo, $id, $d);
+    if ($travada) {
+        $categoria = idDe($_POST, 'categoria_id');
+        if (!isset($categorias[$categoria])) {
+            $erros[] = 'Escolha uma categoria.';
+        } elseif (!tamanhoEntre(campo('descricao'), 0, 120)) {
+            $erros[] = 'A descrição pode ter até 120 letras.';
+        } else {
+            gravarLinha('despesas', $uid, $id, ['categoria_id' => $categoria, 'descricao' => campo('descricao') ?: $categorias[$categoria]]);
+            avisar('Despesa atualizada.');
+            redirecionar('lancamentos.php?mes=' . substr($atual['data'], 0, 7));
+        }
+    }
+    [$d, $novos] = $travada ? [[], []] : lerLancamento($tipo, $bancos, $categorias, $meios);
+    $erros = array_merge($erros, $novos);
+    if (!$erros && !$travada) {
+        try {
+            salvarLancamento($uid, $tipo, $id, $d);
+        } catch (FaturaPaga $erro) {
+            $erros[] = $erro->getMessage();
+        }
+    }
+    if (!$erros && !$travada) {
         avisar("$nome de " . dinheiro($d['valor']) . ($atual ? ' atualizada.' : ' registrada.'));
         redirecionar(campo('voltar') === 'inicio' ? 'index.php' : 'lancamentos.php?mes=' . substr($d['data'], 0, 7));
     }
@@ -37,24 +64,38 @@ $v = function (string $campo, string $padrao = '') use ($atual): string {
     $valor = (string) ($atual[$campo] ?? $padrao);
     return $campo === 'valor' && $valor !== '' ? valorCampo($valor) : $valor;
 };
+$meioAtual = $atual && $tipo === 'despesa' ? ($atual['cartao_id'] ? 'c' . $atual['cartao_id'] : 'b' . $atual['conta_bancaria_id']) : '';
+// Meses que podem receber a primeira parcela, além do que já estiver escolhido.
+$mesesFatura = ['' => 'Pela data da compra'];
+for ($i = -1; $i <= 3; $i++) {
+    $m = mesAtual()->modify("$i months");
+    $mesesFatura[$m->format('Y-m-d')] = 'A que vence em ' . mesPorExtenso($m);
+}
+if (!empty($atual['primeira_fatura'])) {
+    $mesesFatura += [$atual['primeira_fatura'] => 'A que vence em ' . mesPorExtenso(new DateTimeImmutable($atual['primeira_fatura']))];
+}
 $titulo = $atual ? 'Editar ' . mb_strtolower($nome) : ($tipo === 'transferencia' ? 'Transferir entre bancos' : 'Registrar ' . mb_strtolower($nome));
 cabecalho($titulo, $usuario, 'lancamentos.php');
 ?>
 <h1><?= e($titulo) ?></h1>
 <?php mostrarErros($erros) ?>
-<?php if (count($bancos) < ($tipo === 'transferencia' ? 2 : 1)): ?>
+<?php if ($tipo === 'despesa' ? !$meios : count($bancos) < ($tipo === 'transferencia' ? 2 : 1)): ?>
 <p><?= $tipo === 'transferencia' ? 'Para transferir, cadastre pelo menos dois bancos.' : 'Cadastre primeiro o banco de onde o dinheiro sai ou em que ele entra.' ?></p>
 <p><a class="botao" href="bancos.php">Cadastrar banco</a></p>
 <?php elseif ($tipo !== 'transferencia' && !$categorias): ?>
 <p>Cadastre primeiro uma categoria de <?= mb_strtolower($nome) ?>.</p>
 <p><a class="botao" href="categorias.php">Cadastrar categoria</a></p>
 <?php else: ?>
-<form method="post" class="formulario">
+<form method="post" class="formulario"<?= $tipo === 'despesa' ? ' data-meio' : '' ?>>
     <?= campoCsrf() ?>
+    <?php if ($travada): ?>
+    <p class="aviso"><?= dinheiro($atual['valor']) ?> em <?= dataBr($atual['data']) ?>. Uma parcela está em fatura já paga, então só a categoria e a descrição podem mudar.</p>
+    <?php else: ?>
     <div class="lado-a-lado">
         <label>Valor <input name="valor" inputmode="decimal" data-dinheiro value="<?= e($v('valor')) ?>" placeholder="5,00" required<?= $atual ? '' : ' autofocus' ?>></label>
         <label>Data <input type="date" name="data" max="<?= hoje()->format('Y-m-d') ?>" value="<?= e($v('data', hoje()->format('Y-m-d'))) ?>" required></label>
     </div>
+    <?php endif ?>
     <?php if ($tipo === 'transferencia'): ?>
     <label>Sai de <select name="origem_id" required><?= opcoes(['' => 'Escolha'] + $bancos, $v('origem_id')) ?></select></label>
     <label>Entra em <select name="destino_id" required><?= opcoes(['' => 'Escolha'] + $bancos, $v('destino_id')) ?></select></label>
@@ -67,15 +108,26 @@ cabecalho($titulo, $usuario, 'lancamentos.php');
     <?php else: ?>
     <label>Categoria <select name="categoria_id" required><?= opcoes(['' => 'Escolha'] + $categorias, $v('categoria_id')) ?></select></label>
     <label>Descrição <input name="descricao" value="<?= e($v('descricao')) ?>" maxlength="120" placeholder="Água"><small>Opcional. Sem ela, vale o nome da categoria.</small></label>
+    <?php if (!$travada): ?>
     <div class="lado-a-lado">
-        <label>Sai de <select name="conta_bancaria_id" required><?= opcoes($bancos, $v('conta_bancaria_id', ultimoBanco($uid))) ?></select></label>
-        <label>Pago com <select name="forma"><?= opcoes(['' => 'Não informar'] + FORMAS, $v('forma')) ?></select></label>
+        <label>Sai de <select name="meio" required><?= opcoesEmGrupos($meios, campo('meio') ?: ($meioAtual ?: ultimoMeio($uid, $meios))) ?></select></label>
+        <label data-so="banco">Pago com <select name="forma"><?= opcoes(['' => 'Não informar'] + FORMAS_BANCO, $v('forma')) ?></select></label>
+        <?php if (isset($meios['Cartões de crédito'])): ?>
+        <label data-so="cartao">Parcelas <input type="number" name="parcelas" min="1" max="<?= MAX_PARCELAS ?>" value="<?= e($v('parcelas', '1')) ?>"></label>
+        <?php endif ?>
     </div>
+    <?php if (isset($meios['Cartões de crédito'])): ?>
+    <div data-so="cartao">
+        <label>Primeira fatura <select name="primeira_fatura"><?= opcoes($mesesFatura, $v('primeira_fatura')) ?></select>
+            <small data-parcelas>O valor é o total da compra. Se já pagou parte das parcelas, lance só as que faltam.</small></label>
+    </div>
+    <?php endif ?>
+    <?php endif ?>
     <?php endif ?>
     <button class="botao"><?= $atual ? 'Salvar ' . mb_strtolower($nome) : ($tipo === 'transferencia' ? 'Transferir' : $titulo) ?></button>
 </form>
 <?php endif ?>
-<?php if ($atual): ?>
+<?php if ($atual && !$travada): ?>
 <form method="post" class="zona-excluir">
     <?= campoCsrf() ?><input type="hidden" name="acao" value="excluir">
     <button class="link perigo" data-confirmar="Excluir esta <?= mb_strtolower($nome) ?> de <?= dinheiro($atual['valor']) ?>? O saldo volta ao que era.">Excluir <?= mb_strtolower($nome) ?></button>

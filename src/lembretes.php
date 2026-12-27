@@ -82,13 +82,34 @@ function processarLembretes(array $usuario): array
                 $feitos[] = [$situacao, $assunto];
             }
         }
+        // Fatura do cartão: só depois de fechar, quando o valor já não muda.
+        foreach (faturasEntre((int) $usuario['id'], '2000-01-01', hoje()->modify('+30 days')->format('Y-m-d'), true) as $f) {
+            $dias = diasAteVencer($f['vencimento']);
+            if (!$f['lembrete_ativo'] || $dias > (int) $f['dias_antecedencia'] || !faturaFechou($f)) {
+                continue;
+            }
+            $assunto = tituloDoLembrete(nomeDaFatura($f), 'f', $dias);
+            $situacao = enviarUmaVez($usuario, 'fatura:' . $f['id'] . ':' . hoje()->format('Y-m-d'), $assunto,
+                function () use ($usuario, $f, $assunto): void {
+                    enviarEmail($usuario['email'], $usuario['nome'], $assunto,
+                        ['Quando pagar, marque a fatura como paga. Os avisos param na hora.'],
+                        'Marcar como paga', config('url_base') . '/fatura.php?id=' . $f['id'],
+                        [['Vencimento', dataBr($f['vencimento'])], ['Valor', dinheiro($f['total'])]]);
+                });
+            if ($situacao) {
+                $feitos[] = [$situacao, $assunto];
+            }
+        }
     }
 
     $previsto = ultimoResumoPrevisto((int) $usuario['resumo_dia'], (int) $usuario['resumo_hora']);
     $noPrazo = $previsto >= new DateTimeImmutable($usuario['resumo_desde']) && $previsto > agora()->modify('-48 hours');
     if ($usuario['resumo_ativo'] && $noPrazo) {
-        $contas = buscarTodos(SQL_COBRANCA . 'WHERE c.usuario_id = ? AND c.pago_em IS NULL AND c.vencimento BETWEEN ? AND ? ORDER BY c.vencimento, m.nome',
-            [$usuario['id'], $previsto->modify('+1 day')->format('Y-m-d'), $previsto->modify('+7 days')->format('Y-m-d')]);
+        [$de, $ate] = [$previsto->modify('+1 day')->format('Y-m-d'), $previsto->modify('+7 days')->format('Y-m-d')];
+        $contas = juntarContas(
+            buscarTodos(SQL_COBRANCA . 'WHERE c.usuario_id = ? AND c.pago_em IS NULL AND c.vencimento BETWEEN ? AND ?', [$usuario['id'], $de, $ate]),
+            faturasEntre((int) $usuario['id'], $de, $ate, true)
+        );
         if ($contas) {
             $assunto = 'Você tem contas não pagas que irão vencer essa semana';
             $situacao = enviarUmaVez($usuario, 'resumo:' . $usuario['id'] . ':' . $previsto->format('Y-m-d'), $assunto,

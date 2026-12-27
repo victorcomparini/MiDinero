@@ -83,12 +83,13 @@ function excluirContaMensal(int $usuarioId, int $id): void
 }
 
 const SQL_COBRANCA = 'SELECT c.*, m.nome, m.genero, m.valor_variavel, m.lembrete_ativo, m.dias_antecedencia,
-        m.categoria_id, k.nome AS categoria, k.cor, d.valor AS valor_pago, b.nome AS banco_pago
+        m.categoria_id, k.nome AS categoria, k.cor, d.valor AS valor_pago, COALESCE(b.nome, t.nome) AS banco_pago
     FROM cobrancas c
     JOIN contas_mensais m ON m.id = c.conta_mensal_id
     JOIN categorias k ON k.id = m.categoria_id
     LEFT JOIN despesas d ON d.cobranca_id = c.id
-    LEFT JOIN contas_bancarias b ON b.id = d.conta_bancaria_id ';
+    LEFT JOIN contas_bancarias b ON b.id = d.conta_bancaria_id
+    LEFT JOIN cartoes t ON t.id = d.cartao_id ';
 
 function buscarCobranca(int $usuarioId, int $id): ?array
 {
@@ -106,11 +107,32 @@ function cobrancasDoMes(int $usuarioId, DateTimeImmutable $mes): array
         [$usuarioId, $inicio, $fim, $atrasadas, $inicio]);
 }
 
-/** Contas não pagas que já venceram ou vencem nos próximos 7 dias. */
+/** Junta cobranças e faturas, em ordem de vencimento. */
+function juntarContas(array $cobrancas, array $faturas): array
+{
+    $todas = array_merge($cobrancas, array_map('faturaComoConta', $faturas));
+    usort($todas, fn (array $a, array $b): int => [$a['vencimento'], $a['nome']] <=> [$b['vencimento'], $b['nome']]);
+    return $todas;
+}
+
+/** Contas mensais e faturas do mês. No mês atual, inclui as atrasadas de antes. */
+function contasDoMes(int $usuarioId, DateTimeImmutable $mes): array
+{
+    $faturas = faturasEntre($usuarioId, $mes->format('Y-m-d'), $mes->modify('last day of this month')->format('Y-m-d'), false);
+    if ($mes == mesAtual()) {
+        $faturas = array_merge($faturas, faturasEntre($usuarioId, '2000-01-01', $mes->modify('-1 day')->format('Y-m-d'), true));
+    }
+    return juntarContas(cobrancasDoMes($usuarioId, $mes), $faturas);
+}
+
+/** Contas e faturas não pagas que já venceram ou vencem nos próximos 7 dias. */
 function contasDaSemana(int $usuarioId): array
 {
-    return buscarTodos(SQL_COBRANCA . 'WHERE c.usuario_id = ? AND c.pago_em IS NULL AND c.vencimento <= ? ORDER BY c.vencimento, m.nome',
-        [$usuarioId, hoje()->modify('+7 days')->format('Y-m-d')]);
+    $ate = hoje()->modify('+7 days')->format('Y-m-d');
+    return juntarContas(
+        buscarTodos(SQL_COBRANCA . 'WHERE c.usuario_id = ? AND c.pago_em IS NULL AND c.vencimento <= ?', [$usuarioId, $ate]),
+        faturasEntre($usuarioId, '2000-01-01', $ate, true)
+    );
 }
 
 function diasAteVencer(string $vencimento): int
@@ -118,19 +140,22 @@ function diasAteVencer(string $vencimento): int
     return (int) hoje()->diff(new DateTimeImmutable($vencimento))->format('%r%a');
 }
 
-/** Marca como paga e gera a despesa. Devolve false se a cobrança já estava paga. */
-function pagarCobranca(int $usuarioId, int $id, int $bancoId, DateTimeImmutable $data, string $valor, ?string $forma = null): bool
+/**
+ * Marca como paga e gera a despesa. Devolve false se a cobrança já estava paga.
+ * Com $cartaoId, a despesa vai para a fatura e $bancoId fica vazio.
+ */
+function pagarCobranca(int $usuarioId, int $id, ?int $bancoId, DateTimeImmutable $data, string $valor, ?string $forma = null, ?int $cartaoId = null): bool
 {
-    return transacao(function () use ($usuarioId, $id, $bancoId, $data, $valor, $forma): bool {
+    return transacao(function () use ($usuarioId, $id, $bancoId, $data, $valor, $forma, $cartaoId): bool {
         $marcou = executar('UPDATE cobrancas SET pago_em = ? WHERE id = ? AND usuario_id = ? AND pago_em IS NULL',
             [$data->format('Y-m-d'), $id, $usuarioId])->rowCount();
         if ($marcou === 0) {
             return false;
         }
         $c = buscarCobranca($usuarioId, $id);
-        executar('INSERT INTO despesas (usuario_id, categoria_id, conta_bancaria_id, cobranca_id, descricao, valor, forma, data)
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [$usuarioId, $c['categoria_id'], $bancoId, $id, primeiraMaiuscula($c['nome']), $valor, $forma, $data->format('Y-m-d')]);
+        gravarDespesa($usuarioId, 0, ['categoria_id' => $c['categoria_id'], 'conta_bancaria_id' => $bancoId, 'cartao_id' => $cartaoId,
+            'cobranca_id' => $id, 'descricao' => primeiraMaiuscula($c['nome']), 'valor' => $valor,
+            'forma' => $cartaoId ? 'credito' : $forma, 'data' => $data->format('Y-m-d')]);
         return true;
     });
 }
@@ -138,6 +163,10 @@ function pagarCobranca(int $usuarioId, int $id, int $bancoId, DateTimeImmutable 
 function desfazerPagamento(int $usuarioId, int $id): void
 {
     transacao(function () use ($usuarioId, $id): void {
+        $despesa = buscarUm('SELECT id FROM despesas WHERE cobranca_id = ? AND usuario_id = ?', [$id, $usuarioId]);
+        if ($despesa && compraTemFaturaPaga($usuarioId, (int) $despesa['id'])) {
+            throw new FaturaPaga('Este pagamento está em uma fatura já paga. Desfaça primeiro o pagamento da fatura.');
+        }
         executar('DELETE FROM despesas WHERE cobranca_id = ? AND usuario_id = ?', [$id, $usuarioId]);
         executar('UPDATE cobrancas SET pago_em = NULL WHERE id = ? AND usuario_id = ?', [$id, $usuarioId]);
     });
@@ -149,13 +178,14 @@ function bancosComSaldo(int $usuarioId): array
     return buscarTodos('SELECT b.*, COALESCE(m.quantos, 0) AS movimentos, b.saldo_inicial + COALESCE(m.total, 0) AS saldo
         FROM contas_bancarias b LEFT JOIN (
             SELECT conta, COUNT(*) AS quantos, SUM(valor) AS total FROM (
-                SELECT conta_bancaria_id AS conta, -valor AS valor FROM despesas WHERE usuario_id = ?
+                SELECT conta_bancaria_id AS conta, -valor AS valor FROM despesas WHERE usuario_id = ? AND conta_bancaria_id IS NOT NULL
                 UNION ALL SELECT conta_bancaria_id, valor FROM entradas WHERE usuario_id = ?
                 UNION ALL SELECT origem_id, -valor FROM transferencias WHERE usuario_id = ?
                 UNION ALL SELECT destino_id, valor FROM transferencias WHERE usuario_id = ?
+                UNION ALL SELECT conta_bancaria_id, -valor_pago FROM faturas WHERE usuario_id = ? AND pago_em IS NOT NULL
             ) AS movimentos GROUP BY conta
         ) AS m ON m.conta = b.id
-        WHERE b.usuario_id = ? ORDER BY b.nome', array_fill(0, 5, $usuarioId));
+        WHERE b.usuario_id = ? ORDER BY b.nome', array_fill(0, 6, $usuarioId));
 }
 
 function categoriasDe(int $usuarioId, ?string $tipo = null): array

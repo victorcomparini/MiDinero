@@ -33,7 +33,7 @@ small { color: var(--apagado); font-size: .875rem; font-weight: 400; }
     .topo { justify-content: space-between; }
     .com-menu main { padding-bottom: 6.5rem; }
     .menu { position: fixed; inset: auto 0 0; z-index: 2; gap: 0; background: var(--papel); border-top: 1px solid var(--linha); padding-bottom: env(safe-area-inset-bottom); }
-    .menu a { flex: 1 0 auto; text-align: center; font-size: .8rem; padding: 1rem .2rem; border-bottom: 0; border-top: 3px solid transparent; }
+    .menu a { flex: 1 0 auto; text-align: center; font-size: .78rem; padding: 1rem .15rem; border-bottom: 0; border-top: 3px solid transparent; }
     .menu a[aria-current] { border-color: var(--petroleo); }
     h1 { font-size: 1.7rem; }
 }
@@ -99,7 +99,9 @@ small { color: var(--apagado); font-size: .875rem; font-weight: 400; }
 .boletos + .nota { margin-top: .75rem; }
 .atalhos { margin: 0 0 1.25rem; }
 .acoes { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; }
-.rapido { display: grid; grid-template-columns: 8rem 1fr auto; gap: .75rem; align-items: end; padding: 1rem; background: var(--papel); }
+[hidden] { display: none !important; }
+.em-atraso { color: var(--atraso) !important; font-weight: 600; }
+.rapido { display: grid; grid-template-columns: 7rem 1fr 1fr auto; gap: .75rem; align-items: end; padding: 1rem; background: var(--papel); }
 .barras { list-style: none; margin: 0; padding: .25rem 1rem; background: var(--papel); }
 .barras a { display: grid; grid-template-columns: 1fr auto; gap: .3rem 1rem; padding: .6rem 0; color: inherit; text-decoration: none; }
 .barras a:hover .barras-nome { text-decoration: underline; text-underline-offset: .2em; }
@@ -142,7 +144,8 @@ th:first-child { padding-left: 0; text-align: left; }
 @media (max-width: 32rem) {
     .saldo-total { font-size: 2.2rem; }
     .rapido { grid-template-columns: 1fr 1.4fr; }
-    .rapido .botao { grid-column: 1 / 3; justify-self: stretch; }
+    .rapido label:nth-of-type(3), .rapido .botao { grid-column: 1 / 3; }
+    .rapido .botao { justify-self: stretch; }
     th, td { padding-inline: .3rem; font-size: .875rem; }
 }
 

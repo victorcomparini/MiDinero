@@ -12,8 +12,12 @@ $totalGasto = array_sum(array_column($gastos, 'total'));
 $meses = movimentoPorMes($uid, 6);
 $topo = topoDaEscala(max(array_merge(array_column($meses, 'entrou'), array_column($meses, 'saiu'))));
 $categorias = array_column(categoriasDe($uid, 'despesa'), 'nome', 'id');
-$nomesBancos = array_column($bancos, 'nome', 'id');
-$banco = ultimoBanco($uid) ?: (string) array_key_first($nomesBancos);
+$meios = meiosDePagamento($uid);
+$meio = ultimoMeio($uid, $meios);
+$abertas = [];
+foreach (cartoesDe($uid) as $cartao) {
+    $abertas[] = buscarFatura($uid, (int) garantirFatura($cartao, mesDaFatura($cartao, hoje()))['id']);
+}
 
 function altura(float $valor, float $maior): string
 {
@@ -57,15 +61,29 @@ cabecalho('Início', $usuario, 'index.php');
 <form method="post" action="lancamento.php?tipo=despesa" class="rapido">
     <?= campoCsrf() ?>
     <input type="hidden" name="data" value="<?= hoje()->format('Y-m-d') ?>">
-    <input type="hidden" name="conta_bancaria_id" value="<?= e($banco) ?>">
     <input type="hidden" name="voltar" value="inicio">
     <label>Valor <input name="valor" inputmode="decimal" data-dinheiro placeholder="5,00" required></label>
     <label>Categoria <select name="categoria_id" required><?= opcoes(['' => 'Escolha'] + $categorias, '') ?></select></label>
+    <label>Sai de <select name="meio" required><?= opcoesEmGrupos($meios, $meio) ?></select></label>
     <button class="botao">Lançar</button>
 </form>
-<p class="nota">Sai de <?= e($nomesBancos[$banco]) ?>, com a data de hoje. <a href="lancamento.php?tipo=despesa">Informar mais detalhes</a></p>
+<p class="nota">Entra com a data de hoje. <a href="lancamento.php?tipo=despesa">Informar data, descrição ou parcelas</a></p>
 <?php endif ?>
 <p><a href="lancamento.php?tipo=entrada">Registrar entrada</a></p>
+</section>
+<?php endif ?>
+
+<?php if ($abertas): ?>
+<section>
+<h2><?= count($abertas) > 1 ? 'Faturas abertas' : 'Fatura aberta' ?></h2>
+<ul class="lista">
+<?php foreach ($abertas as $f): ?>
+    <li><a href="fatura.php?id=<?= (int) $f['id'] ?>">
+        <span class="lista-texto"><b><?= e($f['cartao']) ?></b><span>Fecha em <?= dataBr($f['fechamento']) ?></span></span>
+        <span class="lista-valor"><?= dinheiro($f['total']) ?></span>
+    </a></li>
+<?php endforeach ?>
+</ul>
 </section>
 <?php endif ?>
 
