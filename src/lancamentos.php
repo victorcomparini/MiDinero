@@ -1,8 +1,11 @@
 <?php
 // Despesas, entradas e transferências entre bancos.
+// O pagamento de fatura também aparece na lista, mas não soma como gasto: as compras já somaram.
 declare(strict_types=1);
 
-const FORMAS = ['pix' => 'Pix', 'debito' => 'Débito', 'boleto' => 'Boleto', 'dinheiro' => 'Dinheiro', 'transferencia' => 'Transferência'];
+const FORMAS = ['pix' => 'Pix', 'debito' => 'Débito', 'boleto' => 'Boleto', 'dinheiro' => 'Dinheiro', 'transferencia' => 'Transferência', 'credito' => 'Crédito'];
+// Crédito não se escolhe: vem de pagar com um cartão.
+const FORMAS_BANCO = ['pix' => 'Pix', 'debito' => 'Débito', 'boleto' => 'Boleto', 'dinheiro' => 'Dinheiro', 'transferencia' => 'Transferência'];
 const TIPOS_LANCAMENTO = ['despesa' => 'Despesa', 'entrada' => 'Entrada', 'transferencia' => 'Transferência'];
 const TABELAS_LANCAMENTO = ['despesa' => 'despesas', 'entrada' => 'entradas', 'transferencia' => 'transferencias'];
 
@@ -12,7 +15,7 @@ function buscarLancamento(int $usuarioId, string $tipo, int $id): ?array
 }
 
 /** Lê e confere o formulário. Devolve [valores para gravar, erros]. */
-function lerLancamento(string $tipo, array $bancos, array $categorias): array
+function lerLancamento(string $tipo, array $bancos, array $categorias, array $meios = []): array
 {
     $erros = [];
     $data = lerData(campo('data'));
@@ -35,21 +38,34 @@ function lerLancamento(string $tipo, array $bancos, array $categorias): array
         }
         return [$d, $erros];
     }
-    $d += ['categoria_id' => idDe($_POST, 'categoria_id'), 'conta_bancaria_id' => idDe($_POST, 'conta_bancaria_id')];
+    $d['categoria_id'] = idDe($_POST, 'categoria_id');
     if (!isset($categorias[$d['categoria_id']])) {
         $erros[] = 'Escolha uma categoria.';
     }
-    if (!isset($bancos[$d['conta_bancaria_id']])) {
-        $erros[] = 'Escolha um banco.';
-    }
     if ($tipo === 'despesa') {
+        [$d['conta_bancaria_id'], $d['cartao_id']] = lerMeio(campo('meio'), $meios) ?? [null, null];
+        if (!$d['conta_bancaria_id'] && !$d['cartao_id']) {
+            $erros[] = 'Escolha de onde o dinheiro sai.';
+        }
         // Sem descrição, a despesa leva o nome da categoria: assim dá para lançar só com valor e categoria.
         $d['descricao'] = campo('descricao') ?: ($categorias[$d['categoria_id']] ?? '');
-        $d['forma'] = isset(FORMAS[campo('forma')]) ? campo('forma') : null;
+        $d['forma'] = $d['cartao_id'] ? 'credito' : (isset(FORMAS_BANCO[campo('forma')]) ? campo('forma') : null);
+        $d['parcelas'] = $d['cartao_id'] && campo('parcelas') !== '' ? idDe($_POST, 'parcelas') : 1;
+        $primeira = $d['cartao_id'] ? lerData(campo('primeira_fatura')) : null;
+        $d['primeira_fatura'] = $primeira ? $primeira->modify('first day of this month')->format('Y-m-d') : null;
+        if ($d['parcelas'] < 1 || $d['parcelas'] > MAX_PARCELAS) {
+            $erros[] = 'As parcelas vão de 1 a ' . MAX_PARCELAS . '.';
+        } elseif ($d['valor'] !== null && (float) $d['valor'] > 0 && (float) $d['valor'] * 100 < $d['parcelas']) {
+            $erros[] = 'O valor é pequeno demais para tantas parcelas.';
+        }
         if (!tamanhoEntre($d['descricao'], 0, 120)) {
             $erros[] = 'A descrição pode ter até 120 letras.';
         }
     } else {
+        $d['conta_bancaria_id'] = idDe($_POST, 'conta_bancaria_id');
+        if (!isset($bancos[$d['conta_bancaria_id']])) {
+            $erros[] = 'Escolha um banco.';
+        }
         $d['origem'] = campo('origem');
         $d['motivo'] = campo('motivo');
         if (!tamanhoEntre($d['origem'], 1, 80)) {
@@ -62,35 +78,54 @@ function lerLancamento(string $tipo, array $bancos, array $categorias): array
     return [$d, $erros];
 }
 
-/** Os nomes das colunas vêm sempre de lerLancamento, nunca do navegador. */
-function salvarLancamento(int $usuarioId, string $tipo, int $id, array $d): void
+/** Insere ou altera e devolve o id. Os nomes das colunas vêm sempre do código, nunca do navegador. */
+function gravarLinha(string $tabela, int $usuarioId, int $id, array $d): int
 {
-    $tabela = TABELAS_LANCAMENTO[$tipo];
     $colunas = array_keys($d);
     if ($id) {
         executar("UPDATE $tabela SET " . implode(' = ?, ', $colunas) . ' = ? WHERE id = ? AND usuario_id = ?',
             array_merge(array_values($d), [$id, $usuarioId]));
-        return;
+        return $id;
     }
     executar("INSERT INTO $tabela (" . implode(', ', $colunas) . ', usuario_id) VALUES (' . str_repeat('?, ', count($d)) . '?)',
         array_merge(array_values($d), [$usuarioId]));
+    return ultimoId();
+}
+
+/** Grava a despesa e, se for no cartão, as parcelas. Chame dentro de uma transação. */
+function gravarDespesa(int $usuarioId, int $id, array $d): int
+{
+    $id = gravarLinha('despesas', $usuarioId, $id, $d);
+    distribuirParcelas($usuarioId, $id, $d);
+    return $id;
+}
+
+/** Lança FaturaPaga se a compra mexer em fatura já paga. */
+function salvarLancamento(int $usuarioId, string $tipo, int $id, array $d): int
+{
+    return transacao(fn (): int => $tipo === 'despesa'
+        ? gravarDespesa($usuarioId, $id, $d)
+        : gravarLinha(TABELAS_LANCAMENTO[$tipo], $usuarioId, $id, $d));
 }
 
 function excluirLancamento(int $usuarioId, string $tipo, int $id): void
 {
+    if ($tipo === 'despesa' && compraTemFaturaPaga($usuarioId, $id)) {
+        throw new FaturaPaga('Esta compra tem parcela em fatura já paga. Desfaça primeiro o pagamento da fatura.');
+    }
     executar('DELETE FROM ' . TABELAS_LANCAMENTO[$tipo] . ' WHERE id = ? AND usuario_id = ?', [$id, $usuarioId]);
 }
 
-/** Banco da última despesa, para já vir escolhido. */
+/** Banco da última despesa paga por banco, para já vir escolhido. */
 function ultimoBanco(int $usuarioId): string
 {
-    $ultima = buscarUm('SELECT conta_bancaria_id FROM despesas WHERE usuario_id = ? ORDER BY id DESC LIMIT 1', [$usuarioId]);
+    $ultima = buscarUm('SELECT conta_bancaria_id FROM despesas WHERE usuario_id = ? AND conta_bancaria_id IS NOT NULL ORDER BY id DESC LIMIT 1', [$usuarioId]);
     return (string) ($ultima['conta_bancaria_id'] ?? '');
 }
 
 /**
- * Monta a consulta que junta os três tipos conforme o filtro.
- * Filtro: de, ate, tipo, categoria, banco, forma (vazios são ignorados).
+ * Monta a consulta que junta os lançamentos conforme o filtro.
+ * Filtro: de, ate, tipo, categoria, banco, cartao, forma (vazios são ignorados).
  */
 function sqlLancamentos(int $usuarioId, array $f): array
 {
@@ -100,10 +135,11 @@ function sqlLancamentos(int $usuarioId, array $f): array
     $quer = fn (string $tipo): bool => !$f['tipo'] || $f['tipo'] === $tipo;
 
     if ($quer('despesa')) {
-        $sql = "SELECT 'despesa' AS tipo, x.id, x.data, x.descricao AS texto, x.valor, x.forma, x.cobranca_id, k.nome AS categoria, k.cor, b.nome AS banco, NULL AS destino
-            FROM despesas x JOIN categorias k ON k.id = x.categoria_id JOIN contas_bancarias b ON b.id = x.conta_bancaria_id WHERE $periodo";
+        $sql = "SELECT 'despesa' AS tipo, x.id, x.data, x.descricao AS texto, x.valor, x.forma, x.cobranca_id, k.nome AS categoria, k.cor, COALESCE(b.nome, c.nome) AS banco, NULL AS destino, x.parcelas
+            FROM despesas x JOIN categorias k ON k.id = x.categoria_id LEFT JOIN contas_bancarias b ON b.id = x.conta_bancaria_id
+            LEFT JOIN cartoes c ON c.id = x.cartao_id WHERE $periodo";
         array_push($valores, $usuarioId, $f['de'], $f['ate']);
-        foreach (['categoria' => 'x.categoria_id', 'banco' => 'x.conta_bancaria_id', 'forma' => 'x.forma'] as $chave => $coluna) {
+        foreach (['categoria' => 'x.categoria_id', 'banco' => 'x.conta_bancaria_id', 'cartao' => 'x.cartao_id', 'forma' => 'x.forma'] as $chave => $coluna) {
             if ($f[$chave]) {
                 $sql .= " AND $coluna = ?";
                 $valores[] = $f[$chave];
@@ -111,9 +147,9 @@ function sqlLancamentos(int $usuarioId, array $f): array
         }
         $partes[] = $sql;
     }
-    if ($quer('entrada') && !$f['forma']) {
+    if ($quer('entrada') && !$f['forma'] && !$f['cartao']) {
         $sql = "SELECT 'entrada' AS tipo, x.id, x.data, IF(x.motivo = '', x.origem, CONCAT(x.origem, ', ', x.motivo)) AS texto, x.valor, NULL AS forma, NULL AS cobranca_id,
-            k.nome AS categoria, k.cor, b.nome AS banco, NULL AS destino
+            k.nome AS categoria, k.cor, b.nome AS banco, NULL AS destino, 1 AS parcelas
             FROM entradas x JOIN categorias k ON k.id = x.categoria_id JOIN contas_bancarias b ON b.id = x.conta_bancaria_id WHERE $periodo";
         array_push($valores, $usuarioId, $f['de'], $f['ate']);
         foreach (['categoria' => 'x.categoria_id', 'banco' => 'x.conta_bancaria_id'] as $chave => $coluna) {
@@ -124,13 +160,27 @@ function sqlLancamentos(int $usuarioId, array $f): array
         }
         $partes[] = $sql;
     }
-    if ($quer('transferencia') && !$f['forma'] && !$f['categoria']) {
-        $sql = "SELECT 'transferencia' AS tipo, x.id, x.data, x.descricao AS texto, x.valor, NULL AS forma, NULL AS cobranca_id, NULL AS categoria, NULL AS cor, b.nome AS banco, t.nome AS destino
+    if ($quer('transferencia') && !$f['forma'] && !$f['categoria'] && !$f['cartao']) {
+        $sql = "SELECT 'transferencia' AS tipo, x.id, x.data, x.descricao AS texto, x.valor, NULL AS forma, NULL AS cobranca_id, NULL AS categoria, NULL AS cor, b.nome AS banco, t.nome AS destino, 1 AS parcelas
             FROM transferencias x JOIN contas_bancarias b ON b.id = x.origem_id JOIN contas_bancarias t ON t.id = x.destino_id WHERE $periodo";
         array_push($valores, $usuarioId, $f['de'], $f['ate']);
         if ($f['banco']) {
             $sql .= ' AND ? IN (x.origem_id, x.destino_id)';
             $valores[] = $f['banco'];
+        }
+        $partes[] = $sql;
+    }
+    if ($quer('fatura') && !$f['forma'] && !$f['categoria']) {
+        $sql = "SELECT 'fatura' AS tipo, x.id, x.pago_em AS data, CONCAT('Fatura do ', c.nome) AS texto, x.valor_pago AS valor, NULL AS forma, NULL AS cobranca_id,
+            NULL AS categoria, NULL AS cor, b.nome AS banco, NULL AS destino, 1 AS parcelas
+            FROM faturas x JOIN cartoes c ON c.id = x.cartao_id JOIN contas_bancarias b ON b.id = x.conta_bancaria_id
+            WHERE x.usuario_id = ? AND x.pago_em BETWEEN ? AND ?";
+        array_push($valores, $usuarioId, $f['de'], $f['ate']);
+        foreach (['banco' => 'x.conta_bancaria_id', 'cartao' => 'x.cartao_id'] as $chave => $coluna) {
+            if ($f[$chave]) {
+                $sql .= " AND $coluna = ?";
+                $valores[] = $f[$chave];
+            }
         }
         $partes[] = $sql;
     }
@@ -146,7 +196,7 @@ function listarLancamentos(int $usuarioId, array $filtro, int $pagina, int $porP
     return buscarTodos("$sql ORDER BY data DESC, tipo, id DESC LIMIT " . $porPagina . ' OFFSET ' . ($pagina - 1) * $porPagina, $valores);
 }
 
-/** Quantos lançamentos o filtro acha e quanto somam. Transferência não é gasto nem ganho. */
+/** Quantos lançamentos o filtro acha e quanto somam. Transferência e pagamento de fatura não são gasto nem ganho. */
 function resumirLancamentos(int $usuarioId, array $filtro): array
 {
     [$sql, $valores] = sqlLancamentos($usuarioId, $filtro);

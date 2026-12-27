@@ -17,6 +17,27 @@ document.querySelectorAll('[data-dinheiro]').forEach((campo) => {
     });
 });
 
+// Mostra os campos de banco ou de cartão conforme a escolha em "Sai de".
+document.querySelectorAll('form[data-meio]').forEach((form) => {
+    const c = form.elements;
+    if (!c.meio) return;
+    const dica = form.querySelector('[data-parcelas]');
+    const textoInicial = dica ? dica.textContent : '';
+    const atualizar = () => {
+        const cartao = c.meio.value.startsWith('c');
+        form.querySelectorAll('[data-so]').forEach((campo) => { campo.hidden = (campo.dataset.so === 'cartao') !== cartao; });
+        if (!dica) return;
+        const valor = Number(c.valor.value.replace(/[R$\s.]/g, '').replace(',', '.'));
+        const parcelas = Number(c.parcelas.value);
+        dica.textContent = valor > 0 && parcelas > 1
+            ? `${parcelas} parcelas de ${(valor / parcelas).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}. Se já pagou parte delas, lance só as que faltam.`
+            : textoInicial;
+    };
+    form.addEventListener('input', atualizar);
+    form.addEventListener('change', atualizar);
+    atualizar();
+});
+
 const formConta = document.getElementById('form-conta');
 if (formConta) {
     const c = formConta.elements;

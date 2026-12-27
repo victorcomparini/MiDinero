@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const MENU = ['index.php' => 'Início', 'contas-do-mes.php' => 'Contas', 'lancamentos.php' => 'Lançamentos', 'bancos.php' => 'Bancos', 'ajustes.php' => 'Ajustes'];
+const MENU = ['index.php' => 'Início', 'contas-do-mes.php' => 'Contas', 'lancamentos.php' => 'Lançamentos', 'bancos.php' => 'Bancos', 'cartoes.php' => 'Cartões', 'ajustes.php' => 'Ajustes'];
 
 function cabecalho(string $titulo, ?array $usuario = null, string $ativo = ''): void
 {
@@ -103,19 +103,30 @@ function listaDeBoletos(array $cobrancas): void
     foreach ($cobrancas as $c) {
         $venc = new DateTimeImmutable($c['vencimento']);
         $dias = diasAteVencer($c['vencimento']);
+        $nota = $c['nota'] ?? ($c['valor_variavel'] ? 'estimado' : '');
         $estado = $c['pago_em'] ? 'paga' : ($dias < 0 ? 'atrasada' : ($dias <= 3 ? 'aberta perto' : 'aberta'));
         ?>
         <li class="boleto <?= $estado ?>">
-            <a class="boleto-link" href="cobranca.php?id=<?= (int) $c['id'] ?>">
+            <a class="boleto-link" href="<?= e($c['link'] ?? 'cobranca.php?id=' . $c['id']) ?>">
                 <span class="dia"><b><?= $venc->format('d') ?></b> <?= mb_substr(MESES[(int) $venc->format('n')], 0, 3) ?></span>
                 <span class="quem"><b><?= e(primeiraMaiuscula($c['nome'])) ?></b>
                     <span><?= e(prazo($c)) ?></span></span>
                 <span class="quanto"><?= dinheiro($c['valor_pago'] ?? $c['valor']) ?>
-                    <?php if ($c['valor_variavel'] && !$c['pago_em']): ?><small>estimado</small><?php endif ?></span>
-                <span class="acao"><?= $c['pago_em'] ? 'Pago' : 'Pagar' ?></span>
+                    <?php if ($nota && !$c['pago_em']): ?><small><?= e($nota) ?></small><?php endif ?></span>
+                <span class="acao"><?= $c['pago_em'] ? 'Pago' : e($c['acao'] ?? 'Pagar') ?></span>
             </a>
         </li>
         <?php
     }
     echo '</ul>';
+}
+
+/** Opções separadas em grupos: ['Bancos' => ['b1' => 'Itaú'], ...] */
+function opcoesEmGrupos(array $grupos, string $escolhido): string
+{
+    $html = '';
+    foreach ($grupos as $nome => $itens) {
+        $html .= count($grupos) > 1 ? '<optgroup label="' . e($nome) . '">' . opcoes($itens, $escolhido) . '</optgroup>' : opcoes($itens, $escolhido);
+    }
+    return $html;
 }

@@ -17,17 +17,19 @@ Sistema web de finanças pessoais que não deixa você esquecer de pagar uma con
 
 Uma vez por semana, um resumo lista tudo o que vence nos 7 dias seguintes.
 
-| Contas do mês | Cadastro de conta | No celular |
-| --- | --- | --- |
-| ![Contas atrasadas, a vencer e pagas](docs/mes.png) | ![Formulário de conta mensal, com a prévia dos títulos dos e-mails](docs/conta.png) | ![Tela inicial no celular](docs/celular.png) |
+| Contas do mês | Fatura do cartão | Cadastro de conta | No celular |
+| --- | --- | --- | --- |
+| ![Contas atrasadas, a vencer e pagas](docs/mes.png) | ![Fatura com as compras e as parcelas](docs/fatura.png) | ![Formulário de conta mensal, com a prévia dos títulos dos e-mails](docs/conta.png) | ![Tela inicial no celular](docs/celular.png) |
 
 ## O que já faz
 
 - Cadastro com confirmação de e-mail, login e recuperação de senha
 - Contas mensais de valor fixo ou variável, com lembrete individual
 - Despesas e entradas, com lançamento rápido só com valor e categoria
+- Cartões de crédito: cada compra entra na fatura certa conforme o dia do fechamento, em até 48 parcelas
+- Faturas com lembrete próprio por e-mail, que só saem do saldo quando pagas
 - Transferências entre os próprios bancos, que não contam como gasto
-- Lançamentos com filtro por período, tipo, categoria, banco e forma de pagamento
+- Lançamentos com filtro por período, tipo, categoria, banco ou cartão e forma de pagamento
 - Tela inicial com saldos, contas da semana, gastos por categoria e quanto entrou e saiu por mês
 - Vários bancos, com saldo de cada um e a soma de todos
 - Categorias personalizadas
@@ -38,7 +40,7 @@ Uma vez por semana, um resumo lista tudo o que vence nos 7 dias seguintes.
 
 - [x] Fase 1: acesso, bancos, categorias, contas mensais e lembretes
 - [x] Fase 2: despesas, entradas e transferências entre bancos
-- [ ] Fase 3: cartão de crédito e faturas
+- [x] Fase 3: cartão de crédito e faturas
 - [ ] Fase 4: poupança e simulador de rendimento
 - [ ] Fase 5: dashboards montados pelo usuário
 - [ ] Fase 6: projetos de compra com acompanhamento de preço
