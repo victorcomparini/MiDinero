@@ -110,14 +110,13 @@ conferir('desfazer devolve o saldo', 3000.0, (float) bancosComSaldo($ana)[0]['sa
 executar("INSERT INTO contas_bancarias (usuario_id, nome, saldo_inicial) VALUES (?, 'Reserva', 0)", [$ana]);
 $reserva = ultimoId();
 $categoriaEntrada = (int) categoriasDe($ana, 'entrada')[0]['id'];
-salvarLancamento($ana, 'despesa', 0, ['valor' => '5.00', 'data' => '2027-01-10', 'categoria_id' => $categoriaAna,
+$agua = salvarLancamento($ana, 'despesa', 0, ['valor' => '5.00', 'data' => '2027-01-10', 'categoria_id' => $categoriaAna,
     'conta_bancaria_id' => $bancoAna, 'descricao' => 'Água', 'forma' => 'pix']);
-$agua = ultimoId();
 salvarLancamento($ana, 'entrada', 0, ['valor' => '1000.00', 'data' => '2027-01-05', 'categoria_id' => $categoriaEntrada,
     'conta_bancaria_id' => $bancoAna, 'origem' => 'Empresa', 'motivo' => 'Salário']);
 salvarLancamento($ana, 'transferencia', 0, ['valor' => '300.00', 'data' => '2027-01-06', 'origem_id' => $bancoAna, 'destino_id' => $reserva, 'descricao' => '']);
 conferir('saldo de cada banco', ['Corrente' => 3695.0, 'Reserva' => 300.0], array_map('floatval', array_column(bancosComSaldo($ana), 'saldo', 'nome')));
-$janeiro = ['de' => '2027-01-01', 'ate' => '2027-01-31', 'tipo' => '', 'categoria' => '', 'banco' => '', 'forma' => ''];
+$janeiro = ['de' => '2027-01-01', 'ate' => '2027-01-31', 'tipo' => '', 'categoria' => '', 'banco' => '', 'cartao' => '', 'forma' => ''];
 $resumo = resumirLancamentos($ana, $janeiro);
 conferir('transferência não conta como gasto nem ganho', [3, 1000.0, 5.0], [$resumo['quantos'], (float) $resumo['entrou'], (float) $resumo['saiu']]);
 $achados = fn (array $filtro): string => implode(' ', array_column(listarLancamentos($ana, array_merge($janeiro, $filtro), 1, 50), 'tipo'));
@@ -134,6 +133,80 @@ conferir('o banco de dados recusa transferir para banco de outro usuário', true
 $meses = movimentoPorMes($ana, 2);
 conferir('entrou e saiu por mês', [0.0, 0.0, 1000.0, 5.0], [$meses[0]['entrou'], $meses[0]['saiu'], $meses[1]['entrou'], $meses[1]['saiu']]);
 
+// Cartão: em qual fatura cada compra entra (fecha dia 20, vence dia 28)
+$dia = fn (string $d): DateTimeImmutable => new DateTimeImmutable($d);
+$regra = ['dia_fechamento' => 20, 'dia_vencimento' => 28];
+conferir('compra na véspera do fechamento', '2027-01', mesDaFatura($regra, $dia('2027-01-19'))->format('Y-m'));
+conferir('compra no dia do fechamento vai para a seguinte', '2027-02', mesDaFatura($regra, $dia('2027-01-20'))->format('Y-m'));
+$viraMes = ['dia_fechamento' => 28, 'dia_vencimento' => 5];
+conferir('fatura que vence no mês seguinte ao fechamento', ['2027-01-28', '2027-02-05'],
+    array_map(fn ($d) => $d->format('Y-m-d'), datasDaFatura($viraMes, $dia('2027-02-01'))));
+conferir('compra perto do fim do mês', ['2027-02', '2027-03'],
+    [mesDaFatura($viraMes, $dia('2027-01-27'))->format('Y-m'), mesDaFatura($viraMes, $dia('2027-01-28'))->format('Y-m')]);
+conferir('fechamento dia 31 em fevereiro', '2027-03', mesDaFatura(['dia_fechamento' => 31, 'dia_vencimento' => 10], $dia('2027-02-27'))->format('Y-m'));
+conferir('parcelas não perdem centavos', ['33.34', '33.33', '33.33'], dividirEmParcelas('100.00', 3));
+
+// Cartão: compra, parcelas, pagamento
+agora($dia('2027-01-15 07:00'));
+salvarCartao($ana, 0, $regra + ['nome' => 'Nubank', 'lembrete_ativo' => 1, 'dias_antecedencia' => 1]);
+$cartao = (int) cartoesDe($ana)[0]['id'];
+$compra = ['valor' => '300.00', 'data' => '2027-01-15', 'categoria_id' => $categoriaAna, 'conta_bancaria_id' => null, 'cartao_id' => $cartao,
+    'descricao' => 'Fone', 'forma' => 'credito', 'parcelas' => 3, 'primeira_fatura' => null];
+$fone = salvarLancamento($ana, 'despesa', 0, $compra);
+$totais = fn (): array => array_map('floatval', array_column(faturasDoCartao($ana, $cartao), 'total', 'competencia'));
+conferir('uma parcela em cada fatura', ['2027-01-01' => 100.0, '2027-02-01' => 100.0, '2027-03-01' => 100.0], $totais());
+conferir('compra no crédito não sai do saldo', 3695.0, (float) array_column(bancosComSaldo($ana), 'saldo', 'nome')['Corrente']);
+conferir('compra conta inteira como gasto na data', 305.0, (float) resumirLancamentos($ana, $janeiro)['saiu']);
+salvarLancamento($ana, 'despesa', $fone, array_merge($compra, ['parcelas' => 1, 'primeira_fatura' => '2027-02-01']));
+conferir('trocar a fatura à mão', ['2027-01-01' => 0.0, '2027-02-01' => 300.0, '2027-03-01' => 0.0], $totais());
+salvarLancamento($ana, 'despesa', $fone, $compra);
+conferir('o banco de dados recusa compra no cartão de outro usuário', true, recusado(fn () => gravarLinha('despesas', $beto, 0,
+    ['valor' => '1.00', 'data' => '2027-01-15', 'categoria_id' => (int) categoriasDe($beto, 'despesa')[0]['id'], 'cartao_id' => $cartao, 'descricao' => 'x'])));
+
+$faturaJaneiro = (int) faturasDoCartao($ana, $cartao)[0]['id'];
+$linha = [];
+for ($d = agora(); $d < new DateTimeImmutable('2027-01-31'); $d = $d->modify('+1 hour')) {
+    agora($d);
+    if ($d->format('Y-m-d H') === '2027-01-29 12') {
+        pagarFatura($ana, $faturaJaneiro, $bancoAna, $d, '100.00');
+    }
+    foreach (processarLembretes($usuarioAna) as [, $assunto]) {
+        if (strpos($assunto, 'fatura') !== false) {
+            $linha[] = $d->format('d/m H\h') . " $assunto";
+        }
+    }
+}
+conferir('lembrete da fatura até o pagamento', [
+    '27/01 08h Você tem 1 dia para o vencimento da fatura do Nubank',
+    '28/01 08h Sua fatura do Nubank vence hoje',
+    '29/01 08h Sua fatura do Nubank está atrasada em 1 dia',
+], $linha);
+conferir('pagar a fatura desconta do banco', 3595.0, (float) array_column(bancosComSaldo($ana), 'saldo', 'nome')['Corrente']);
+conferir('pagar a fatura não conta o gasto de novo', 305.0, (float) resumirLancamentos($ana, $janeiro)['saiu']);
+conferir('fatura paga aparece nos lançamentos', 'fatura despesa', $achados(['cartao' => $cartao]));
+$travou = function (callable $acao): bool {
+    try {
+        $acao();
+        return false;
+    } catch (FaturaPaga $erro) {
+        return true;
+    }
+};
+conferir('compra em fatura paga não muda', true, $travou(fn () => salvarLancamento($ana, 'despesa', $fone, array_merge($compra, ['valor' => '1.00']))));
+conferir('compra em fatura paga não é excluída', true, $travou(fn () => excluirLancamento($ana, 'despesa', $fone)));
+conferir('fatura paga não recebe compra nova', true, $travou(fn () => salvarLancamento($ana, 'despesa', 0, array_merge($compra, ['parcelas' => 1]))));
+conferir('a recusa não deixa nada pela metade', 305.0, (float) resumirLancamentos($ana, $janeiro)['saiu']);
+conferir('cartão com fatura a pagar não é excluído', false, excluirCartao($ana, $cartao));
+conferir('outro usuário não vê a fatura', null, buscarFatura($beto, $faturaJaneiro));
+conferir('outro usuário não paga a fatura', false, pagarFatura($beto, (int) faturasDoCartao($ana, $cartao)[1]['id'], $bancoAna, agora(), '1.00'));
+desfazerPagamentoFatura($ana, $faturaJaneiro);
+conferir('desfazer devolve o saldo do banco', 3695.0, (float) array_column(bancosComSaldo($ana), 'saldo', 'nome')['Corrente']);
+gerarCobrancas($ana);
+pagarCobranca($ana, $dezembro, null, $dia('2027-01-25'), '1850.00', null, $cartao);
+conferir('conta mensal paga no cartão entra na fatura', 1950.0, $totais()['2027-02-01']);
+desfazerPagamento($ana, $dezembro);
+conferir('desfazer tira da fatura', 100.0, $totais()['2027-02-01']);
+
 // Falha no envio: tenta de novo, sem duplicar o que já saiu
 $quebrar = function (): void {
     throw new RuntimeException('Falha proposital do teste');
@@ -148,7 +221,8 @@ conferir('não envia duas vezes', null, enviarUmaVez($usuarioAna, 'teste:1', 'Te
 excluirUsuario($ana);
 conferir('excluir apaga tudo do usuário', 0, (int) buscarUm('SELECT (SELECT COUNT(*) FROM despesas) + (SELECT COUNT(*) FROM cobrancas)
     + (SELECT COUNT(*) FROM contas_mensais) + (SELECT COUNT(*) FROM contas_bancarias)
-    + (SELECT COUNT(*) FROM entradas) + (SELECT COUNT(*) FROM transferencias) AS n')['n']);
+    + (SELECT COUNT(*) FROM entradas) + (SELECT COUNT(*) FROM transferencias)
+    + (SELECT COUNT(*) FROM parcelas) + (SELECT COUNT(*) FROM faturas) + (SELECT COUNT(*) FROM cartoes) AS n')['n']);
 conferir('excluir não afeta os outros', count(CATEGORIAS_INICIAIS), count(categoriasDe($beto)));
 
 // Limpa o que os testes criaram
