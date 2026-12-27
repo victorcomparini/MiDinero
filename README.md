@@ -19,17 +19,19 @@ The interface is in Brazilian Portuguese, and so are the code and its comments.
 
 Once a week, a summary lists everything due in the following 7 days.
 
-| Bills of the month | Adding a bill | On a phone |
-| --- | --- | --- |
-| ![Overdue, upcoming and paid bills](docs/mes.png) | ![Form for adding a monthly bill, with a preview of the email subjects](docs/conta.png) | ![Home page on a phone](docs/celular.png) |
+| Bills of the month | Card statement | Adding a bill | On a phone |
+| --- | --- | --- | --- |
+| ![Overdue, upcoming and paid bills](docs/mes.png) | ![Card statement with purchases and installments](docs/fatura.png) | ![Form for adding a monthly bill, with a preview of the email subjects](docs/conta.png) | ![Home page on a phone](docs/celular.png) |
 
 ## Features
 
 - Sign-up with email confirmation, login and password recovery
 - Monthly bills with fixed or variable amounts, each with its own reminder
 - Expenses and income, with an expense logged in seconds by typing just the amount and category
+- Credit cards: each purchase goes to the right statement based on the closing day, in up to 48 installments
+- Card statements with their own email reminders, deducted from the bank balance only when paid
 - Transfers between your own banks, which never count as spending
-- Transactions filtered by period, type, category, bank and payment method
+- Transactions filtered by period, type, category, bank or card, and payment method
 - Home page with balances, bills due this week, spending by category, and income versus spending by month
 - Multiple bank accounts, with individual and combined balances
 - Custom categories
@@ -40,7 +42,7 @@ Once a week, a summary lists everything due in the following 7 days.
 
 - [x] Phase 1: accounts, banks, categories, monthly bills and reminders
 - [x] Phase 2: expenses, income and transfers between banks
-- [ ] Phase 3: credit cards and statements
+- [x] Phase 3: credit cards and statements
 - [ ] Phase 4: savings and a yield simulator
 - [ ] Phase 5: user-built dashboards
 - [ ] Phase 6: purchase projects with price tracking
