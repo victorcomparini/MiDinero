@@ -13,7 +13,8 @@ function e($texto): string
 function dinheiro($valor): string
 {
     $valor = (float) $valor;
-    return ($valor < 0 ? '−' : '') . 'R$ ' . number_format(abs($valor), 2, ',', '.');
+    // Espaço que não quebra: o R$ nunca fica separado do número.
+    return ($valor < 0 ? '−' : '') . "R$\u{A0}" . number_format(abs($valor), 2, ',', '.');
 }
 
 /** Valor do banco (1234.50) no formato dos campos (1.234,50). */

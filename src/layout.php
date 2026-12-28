@@ -130,3 +130,24 @@ function opcoesEmGrupos(array $grupos, string $escolhido): string
     }
     return $html;
 }
+
+/** Tamanho de uma barra em relação ao maior valor. */
+function altura(float $valor, float $maior): string
+{
+    return $maior > 0 ? number_format($valor / $maior * 100, 2, '.', '') . '%' : '0%';
+}
+
+/** Primeiro número redondo acima do maior valor, para a escala do gráfico. */
+function topoDaEscala(float $maior): float
+{
+    if ($maior <= 0) {
+        return 0.0;
+    }
+    $base = 10 ** floor(log10($maior));
+    foreach ([1, 2, 4, 6, 8, 10] as $vezes) {
+        if ($vezes * $base >= $maior) {
+            return (float) ($vezes * $base);
+        }
+    }
+    return $maior;
+}

@@ -12,31 +12,12 @@ $totalGasto = array_sum(array_column($gastos, 'total'));
 $meses = movimentoPorMes($uid, 6);
 $topo = topoDaEscala(max(array_merge(array_column($meses, 'entrou'), array_column($meses, 'saiu'))));
 $categorias = array_column(categoriasDe($uid, 'despesa'), 'nome', 'id');
+$poupancas = poupancasDe($uid);
 $meios = meiosDePagamento($uid);
 $meio = ultimoMeio($uid, $meios);
 $abertas = [];
 foreach (cartoesDe($uid) as $cartao) {
     $abertas[] = buscarFatura($uid, (int) garantirFatura($cartao, mesDaFatura($cartao, hoje()))['id']);
-}
-
-function altura(float $valor, float $maior): string
-{
-    return $maior > 0 ? number_format($valor / $maior * 100, 2, '.', '') . '%' : '0%';
-}
-
-/** Primeiro número redondo acima do maior valor, para a escala do gráfico. */
-function topoDaEscala(float $maior): float
-{
-    if ($maior <= 0) {
-        return 0.0;
-    }
-    $base = 10 ** floor(log10($maior));
-    foreach ([1, 2, 4, 6, 8, 10] as $vezes) {
-        if ($vezes * $base >= $maior) {
-            return (float) ($vezes * $base);
-        }
-    }
-    return $maior;
 }
 
 cabecalho('Início', $usuario, 'index.php');
@@ -81,6 +62,20 @@ cabecalho('Início', $usuario, 'index.php');
     <li><a href="fatura.php?id=<?= (int) $f['id'] ?>">
         <span class="lista-texto"><b><?= e($f['cartao']) ?></b><span>Fecha em <?= dataBr($f['fechamento']) ?></span></span>
         <span class="lista-valor"><?= dinheiro($f['total']) ?></span>
+    </a></li>
+<?php endforeach ?>
+</ul>
+</section>
+<?php endif ?>
+
+<?php if ($poupancas): ?>
+<section>
+<h2>Guardado</h2>
+<ul class="lista">
+<?php foreach ($poupancas as $p): ?>
+    <li><a href="poupanca.php?id=<?= (int) $p['id'] ?>">
+        <span class="lista-texto"><b><?= e($p['nome']) ?></b><span>Rendeu <?= dinheiro($p['rendeu']) ?> até hoje</span></span>
+        <span class="lista-valor"><?= dinheiro($p['saldo']) ?></span>
     </a></li>
 <?php endforeach ?>
 </ul>

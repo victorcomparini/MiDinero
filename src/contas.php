@@ -183,9 +183,10 @@ function bancosComSaldo(int $usuarioId): array
                 UNION ALL SELECT origem_id, -valor FROM transferencias WHERE usuario_id = ?
                 UNION ALL SELECT destino_id, valor FROM transferencias WHERE usuario_id = ?
                 UNION ALL SELECT conta_bancaria_id, -valor_pago FROM faturas WHERE usuario_id = ? AND pago_em IS NOT NULL
+                UNION ALL SELECT conta_bancaria_id, IF(tipo = \'deposito\', -valor, valor) FROM poupanca_movimentos WHERE usuario_id = ? AND conta_bancaria_id IS NOT NULL
             ) AS movimentos GROUP BY conta
         ) AS m ON m.conta = b.id
-        WHERE b.usuario_id = ? ORDER BY b.nome', array_fill(0, 6, $usuarioId));
+        WHERE b.usuario_id = ? ORDER BY b.nome', array_fill(0, 7, $usuarioId));
 }
 
 function categoriasDe(int $usuarioId, ?string $tipo = null): array

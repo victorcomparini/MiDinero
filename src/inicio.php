@@ -6,12 +6,14 @@ const RAIZ = __DIR__ . '/..';
 
 require __DIR__ . '/formato.php';
 require __DIR__ . '/banco.php';
+require __DIR__ . '/migracoes.php';
 require __DIR__ . '/seguranca.php';
 require __DIR__ . '/email.php';
 require __DIR__ . '/usuarios.php';
 require __DIR__ . '/contas.php';
 require __DIR__ . '/cartoes.php';
 require __DIR__ . '/lancamentos.php';
+require __DIR__ . '/poupancas.php';
 require __DIR__ . '/lembretes.php';
 require __DIR__ . '/layout.php';
 
@@ -63,10 +65,13 @@ if (PHP_SAPI !== 'cli') {
         registrarErro($erro);
         $texto = 'O erro foi registrado em armazenamento/erros.log. Volte e tente de novo.';
         if ($erro instanceof PDOException && in_array((string) $erro->getCode(), ['1049', '2002', '1045', '42S02'], true)) {
-            $texto = 'Não foi possível usar o banco de dados. Confira se o MySQL está ligado no XAMPP e se o instalar.bat já foi executado.';
+            $texto = 'Não foi possível usar o banco de dados. Confira se o MySQL está ligado no XAMPP e se os dados em config/config.php estão certos.';
         }
         paginaDeErro(500, 'Algo falhou', $texto);
     });
     enviarCabecalhosDeSeguranca();
     iniciarSessao();
+    if (config('ambiente') === 'local') {
+        atualizarBanco(); // Na hospedagem, quem atualiza é o bin/instalar.php.
+    }
 }

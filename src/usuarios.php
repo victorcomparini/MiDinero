@@ -129,7 +129,7 @@ function trocarSenha(int $usuarioId, string $senha): string
 function excluirUsuario(int $usuarioId): void
 {
     transacao(function () use ($usuarioId): void {
-        foreach (['parcelas', 'despesas', 'entradas', 'transferencias', 'faturas', 'cartoes', 'cobrancas', 'contas_mensais', 'contas_bancarias', 'categorias', 'envios_email', 'tokens'] as $tabela) {
+        foreach (['poupanca_movimentos', 'poupanca_taxas', 'poupancas', 'parcelas', 'despesas', 'entradas', 'transferencias', 'faturas', 'cartoes', 'cobrancas', 'contas_mensais', 'contas_bancarias', 'categorias', 'envios_email', 'tokens'] as $tabela) {
             executar("DELETE FROM $tabela WHERE usuario_id = ?", [$usuarioId]);
         }
         executar('DELETE FROM usuarios WHERE id = ?', [$usuarioId]);

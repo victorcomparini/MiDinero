@@ -207,6 +207,57 @@ conferir('conta mensal paga no cartão entra na fatura', 1950.0, $totais()['2027
 desfazerPagamento($ana, $dezembro);
 conferir('desfazer tira da fatura', 100.0, $totais()['2027-02-01']);
 
+// Poupança: contas de rendimento
+$mov = fn (string $tipo, string $valor, string $data): array => ['tipo' => $tipo, 'valor' => $valor, 'data' => $data];
+$taxa = [['desde' => '2000-01-01', 'taxa' => '0.04']];
+conferir('R$ 1.000 a 0,04% por 30 dias', 1012.07, calcularPoupanca([$mov('deposito', '1000', '2027-01-01')], $taxa, $dia('2027-01-31'))['saldo']);
+conferir('cada depósito rende desde a própria data', round(1000 * 1.0004 ** 30 + 500 * 1.0004 ** 10, 2),
+    calcularPoupanca([$mov('deposito', '500', '2027-01-21'), $mov('deposito', '1000', '2027-01-01')], $taxa, $dia('2027-01-31'))['saldo']);
+conferir('mudar a taxa não mexe no que já rendeu', round(1000 * 1.0004 ** 10 * 1.0005 ** 20, 2), calcularPoupanca([$mov('deposito', '1000', '2027-01-01')],
+    array_merge($taxa, [['desde' => '2027-01-11', 'taxa' => '0.05']]), $dia('2027-01-31'))['saldo']);
+$acertada = calcularPoupanca([$mov('acerto', '1010', '2027-01-21'), $mov('deposito', '1000', '2027-01-01')], $taxa, $dia('2027-01-31'));
+conferir('o acerto vira o novo ponto de partida', [round(1010 * 1.0004 ** 10, 2), 1000.0], [$acertada['saldo'], $acertada['guardado']]);
+conferir('resgatar tudo deixa zero', 0.0, calcularPoupanca([$mov('deposito', '1000', '2027-01-01'), $mov('resgate', '1012.07', '2027-01-31')], $taxa, $dia('2027-02-28'))['saldo']);
+conferir('taxa por ano vira diária', 12.0, round(taxaEm(taxaDiaria(12, 'ano'), 365), 6));
+conferir('lê taxa com vírgula', 0.04, lerTaxa('0,04', 'dia'));
+conferir('recusa taxa absurda', null, lerTaxa('40', 'dia'));
+agora($dia('2027-01-31 09:00'));
+$simulacao = simularRendimento(1000, 100, taxaDiaria(12, 'ano'), 12);
+conferir('simulador usa o último dia dos meses curtos', '2027-02-28', $simulacao[1]['data']->format('Y-m-d'));
+conferir('simulador sem depósito mensal', 1120.0, simularRendimento(1000, 0, taxaDiaria(12, 'ano'), 12)[12]['total']);
+conferir('simulador soma os depósitos', 2200.0, $simulacao[12]['guardado']);
+
+// Poupança e bancos
+$corrente = fn (): float => (float) array_column(bancosComSaldo($ana), 'saldo', 'nome')['Corrente'];
+$antes = $corrente();
+$viagem = criarPoupanca($ana, 'Viagem', 'Nubank', 0.04, '200.00', '2027-01-01');
+conferir('o que já estava guardado não sai do banco', $antes, $corrente());
+salvarMovimento($ana, $viagem, 0, ['tipo' => 'deposito', 'valor' => '500.00', 'data' => '2027-01-31', 'conta_bancaria_id' => $bancoAna]);
+conferir('guardar tira do banco', $antes - 500, $corrente());
+conferir('guardar não conta como gasto', 305.0, (float) resumirLancamentos($ana, $janeiro)['saiu']);
+conferir('guardar aparece nos lançamentos', 'poupanca', $achados(['tipo' => 'poupanca']));
+$semSaldo = function (callable $acao): bool {
+    try {
+        $acao();
+        return false;
+    } catch (SaldoInsuficiente $erro) {
+        return true;
+    }
+};
+conferir('não resgata mais do que tem', true, $semSaldo(fn () => salvarMovimento($ana, $viagem, 0,
+    ['tipo' => 'resgate', 'valor' => '900.00', 'data' => '2027-01-31', 'conta_bancaria_id' => $bancoAna])));
+conferir('não resgata antes de ter guardado', true, $semSaldo(fn () => salvarMovimento($ana, $viagem, 0,
+    ['tipo' => 'resgate', 'valor' => '600.00', 'data' => '2027-01-15', 'conta_bancaria_id' => $bancoAna])));
+conferir('o resgate recusado não mexe no banco', $antes - 500, $corrente());
+salvarMovimento($ana, $viagem, 0, ['tipo' => 'resgate', 'valor' => '100.00', 'data' => '2027-01-31', 'conta_bancaria_id' => $bancoAna]);
+conferir('resgatar devolve para o banco', $antes - 400, $corrente());
+$p = buscarPoupanca($ana, $viagem);
+conferir('mostra quanto guardou e quanto rendeu', [600.0, round(200 * 1.0004 ** 30 - 200, 2)], [$p['guardado'], $p['rendeu']]);
+conferir('poupança com saldo não é excluída', false, excluirPoupanca($ana, $p));
+conferir('outro usuário não vê a poupança', null, buscarPoupanca($beto, $viagem));
+conferir('o banco de dados recusa movimento em poupança de outro usuário', true, recusado(fn () => salvarMovimento($beto, $viagem, 0,
+    ['tipo' => 'acerto', 'valor' => '1.00', 'data' => '2027-01-31', 'conta_bancaria_id' => null])));
+
 // Falha no envio: tenta de novo, sem duplicar o que já saiu
 $quebrar = function (): void {
     throw new RuntimeException('Falha proposital do teste');
@@ -222,7 +273,8 @@ excluirUsuario($ana);
 conferir('excluir apaga tudo do usuário', 0, (int) buscarUm('SELECT (SELECT COUNT(*) FROM despesas) + (SELECT COUNT(*) FROM cobrancas)
     + (SELECT COUNT(*) FROM contas_mensais) + (SELECT COUNT(*) FROM contas_bancarias)
     + (SELECT COUNT(*) FROM entradas) + (SELECT COUNT(*) FROM transferencias)
-    + (SELECT COUNT(*) FROM parcelas) + (SELECT COUNT(*) FROM faturas) + (SELECT COUNT(*) FROM cartoes) AS n')['n']);
+    + (SELECT COUNT(*) FROM parcelas) + (SELECT COUNT(*) FROM faturas) + (SELECT COUNT(*) FROM cartoes)
+    + (SELECT COUNT(*) FROM poupancas) + (SELECT COUNT(*) FROM poupanca_movimentos) + (SELECT COUNT(*) FROM poupanca_taxas) AS n')['n']);
 conferir('excluir não afeta os outros', count(CATEGORIAS_INICIAIS), count(categoriasDe($beto)));
 
 // Limpa o que os testes criaram

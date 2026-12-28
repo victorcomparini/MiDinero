@@ -184,6 +184,17 @@ function sqlLancamentos(int $usuarioId, array $f): array
         }
         $partes[] = $sql;
     }
+    if ($quer('poupanca') && !$f['forma'] && !$f['categoria'] && !$f['cartao']) {
+        $sql = "SELECT 'poupanca' AS tipo, x.poupanca_id AS id, x.data, CONCAT(IF(x.tipo = 'deposito', 'Guardado em ', 'Resgatado de '), p.nome) AS texto, x.valor,
+            NULL AS forma, NULL AS cobranca_id, NULL AS categoria, NULL AS cor, b.nome AS banco, x.tipo AS destino, 1 AS parcelas
+            FROM poupanca_movimentos x JOIN poupancas p ON p.id = x.poupanca_id JOIN contas_bancarias b ON b.id = x.conta_bancaria_id WHERE $periodo";
+        array_push($valores, $usuarioId, $f['de'], $f['ate']);
+        if ($f['banco']) {
+            $sql .= ' AND x.conta_bancaria_id = ?';
+            $valores[] = $f['banco'];
+        }
+        $partes[] = $sql;
+    }
     return [implode(' UNION ALL ', $partes), $valores];
 }
 
@@ -196,7 +207,7 @@ function listarLancamentos(int $usuarioId, array $filtro, int $pagina, int $porP
     return buscarTodos("$sql ORDER BY data DESC, tipo, id DESC LIMIT " . $porPagina . ' OFFSET ' . ($pagina - 1) * $porPagina, $valores);
 }
 
-/** Quantos lançamentos o filtro acha e quanto somam. Transferência e pagamento de fatura não são gasto nem ganho. */
+/** Quantos lançamentos o filtro acha e quanto somam. Transferência, poupança e pagamento de fatura não são gasto nem ganho. */
 function resumirLancamentos(int $usuarioId, array $filtro): array
 {
     [$sql, $valores] = sqlLancamentos($usuarioId, $filtro);

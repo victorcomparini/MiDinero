@@ -17,9 +17,9 @@ Sistema web de finanças pessoais que não deixa você esquecer de pagar uma con
 
 Uma vez por semana, um resumo lista tudo o que vence nos 7 dias seguintes.
 
-| Contas do mês | Fatura do cartão | Cadastro de conta | No celular |
+| Contas do mês | Fatura do cartão | Simulador | No celular |
 | --- | --- | --- | --- |
-| ![Contas atrasadas, a vencer e pagas](docs/mes.png) | ![Fatura com as compras e as parcelas](docs/fatura.png) | ![Formulário de conta mensal, com a prévia dos títulos dos e-mails](docs/conta.png) | ![Tela inicial no celular](docs/celular.png) |
+| ![Contas atrasadas, a vencer e pagas](docs/mes.png) | ![Fatura com as compras e as parcelas](docs/fatura.png) | ![Simulador com gráfico comparando o guardado e o total](docs/simulador.png) | ![Tela inicial no celular](docs/celular.png) |
 
 ## O que já faz
 
@@ -28,6 +28,8 @@ Uma vez por semana, um resumo lista tudo o que vence nos 7 dias seguintes.
 - Despesas e entradas, com lançamento rápido só com valor e categoria
 - Cartões de crédito: cada compra entra na fatura certa conforme o dia do fechamento, em até 48 parcelas
 - Faturas com lembrete próprio por e-mail, que só saem do saldo quando pagas
+- Poupanças com juros compostos por dia, mostrando quanto você guardou e quanto rendeu
+- Simulador de rendimento com depósito mensal, gráfico e tabela mês a mês
 - Transferências entre os próprios bancos, que não contam como gasto
 - Lançamentos com filtro por período, tipo, categoria, banco ou cartão e forma de pagamento
 - Tela inicial com saldos, contas da semana, gastos por categoria e quanto entrou e saiu por mês
@@ -41,7 +43,7 @@ Uma vez por semana, um resumo lista tudo o que vence nos 7 dias seguintes.
 - [x] Fase 1: acesso, bancos, categorias, contas mensais e lembretes
 - [x] Fase 2: despesas, entradas e transferências entre bancos
 - [x] Fase 3: cartão de crédito e faturas
-- [ ] Fase 4: poupança e simulador de rendimento
+- [x] Fase 4: poupança e simulador de rendimento
 - [ ] Fase 5: dashboards montados pelo usuário
 - [ ] Fase 6: projetos de compra com acompanhamento de preço
 
@@ -56,15 +58,14 @@ Precisa do PHP 8.0 ou mais novo.
 1. Dentro de `C:\xampp\htdocs`, baixe o projeto: `git clone https://github.com/victorcomparini/MiDinero.git`
 2. Na pasta `config`, copie `config.exemplo.php` com o nome `config.php`.
 3. No painel do XAMPP, ligue o Apache e o MySQL.
-4. Dê dois cliques em `instalar.bat`. Ele cria o banco `midinero` e não apaga dados se rodar de novo.
-5. Abra http://localhost/MiDinero e crie sua conta.
-6. O link de confirmação aparece em http://localhost/MiDinero/emails-locais.php
+4. Abra http://localhost/MiDinero e crie sua conta. O sistema cria o banco `midinero` sozinho.
+5. O link de confirmação aparece em http://localhost/MiDinero/emails-locais.php
 
 Se o seu MySQL tem senha ou o Apache usa outra porta, ajuste `config/config.php`.
 
 ## Atualizar para uma versão nova
 
-Na pasta do projeto, rode `git pull` e depois `instalar.bat`. Ele aplica só o que falta no banco e mantém seus dados.
+Na pasta do projeto, rode `git pull`. No seu computador, o banco se atualiza sozinho na próxima vez que você abrir o sistema. Na hospedagem, rode `php bin/instalar.php`. Nos dois casos, seus dados são mantidos.
 
 ## Testar os lembretes
 
