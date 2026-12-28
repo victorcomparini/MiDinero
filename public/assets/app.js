@@ -38,6 +38,53 @@ document.querySelectorAll('form[data-meio]').forEach((form) => {
     atualizar();
 });
 
+// Mostra quanto a taxa digitada equivale por dia, por mês e por ano.
+document.querySelectorAll('form[data-taxa]').forEach((form) => {
+    const c = form.elements;
+    const dica = form.querySelector('[data-equivale]');
+    const textoInicial = dica.textContent;
+    const dias = { dia: 1, mes: 365 / 12, ano: 365 };
+    const nomes = { dia: 'ao dia', mes: 'ao mês', ano: 'ao ano' };
+    const atualizar = () => {
+        const taxa = Number(c.taxa.value.replace(/[%\s]/g, '').replace(',', '.'));
+        if (!(taxa > 0)) {
+            dica.textContent = textoInicial;
+            return;
+        }
+        const diaria = (1 + taxa / 100) ** (1 / dias[c.unidade.value]);
+        const outras = Object.keys(dias).filter((u) => u !== c.unidade.value).map((u) =>
+            `${((diaria ** dias[u] - 1) * 100).toLocaleString('pt-BR', { maximumFractionDigits: u === 'dia' ? 4 : 2 })}% ${nomes[u]}`);
+        dica.textContent = `Equivale a ${outras.join(' e ')}.`;
+    };
+    form.addEventListener('input', atualizar);
+    form.addEventListener('change', atualizar);
+    atualizar();
+});
+
+// Gráfico do simulador: mostra os valores do mês mais próximo do ponteiro.
+document.querySelectorAll('.linhas').forEach((grafico) => {
+    const pontos = JSON.parse(grafico.dataset.pontos);
+    const area = grafico.querySelector('.area');
+    const cursor = grafico.querySelector('.cursor');
+    const dica = grafico.querySelector('.dica');
+    const reais = (valor) => valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const mostrar = (evento) => {
+        const caixa = area.getBoundingClientRect();
+        const parte = Math.min(1, Math.max(0, (evento.clientX - caixa.left) / caixa.width));
+        const i = Math.round(parte * (pontos.length - 1));
+        const x = i / (pontos.length - 1);
+        dica.querySelector('b').textContent = pontos[i][0];
+        dica.querySelector('[data-guardado]').textContent = reais(pontos[i][1]);
+        dica.querySelector('[data-total]').textContent = reais(pontos[i][2]);
+        cursor.hidden = dica.hidden = false;
+        cursor.style.left = `${x * 100}%`;
+        dica.style.left = `${Math.min(Math.max(0, x * caixa.width - dica.offsetWidth / 2), caixa.width - dica.offsetWidth)}px`;
+    };
+    area.addEventListener('pointermove', mostrar);
+    area.addEventListener('pointerdown', mostrar);
+    area.addEventListener('pointerleave', () => { cursor.hidden = dica.hidden = true; });
+});
+
 const formConta = document.getElementById('form-conta');
 if (formConta) {
     const c = formConta.elements;

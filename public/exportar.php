@@ -18,6 +18,9 @@ $consultas = [
             CONCAT(p.numero, " de ", d.parcelas) AS Parcela, p.valor AS Valor
         FROM parcelas p JOIN faturas f ON f.id = p.fatura_id JOIN cartoes c ON c.id = f.cartao_id JOIN despesas d ON d.id = p.despesa_id
         WHERE p.usuario_id = ? ORDER BY f.vencimento, c.nome, d.data',
+    'poupancas' => 'SELECT p.nome AS "Poupança", m.data AS Data, m.tipo AS Tipo, b.nome AS Banco, m.valor AS Valor
+        FROM poupanca_movimentos m JOIN poupancas p ON p.id = m.poupanca_id LEFT JOIN contas_bancarias b ON b.id = m.conta_bancaria_id
+        WHERE m.usuario_id = ? ORDER BY p.nome, m.data, m.id',
     'bancos' => 'SELECT nome AS Nome, banco AS Banco, saldo_inicial AS "Saldo inicial" FROM contas_bancarias WHERE usuario_id = ? ORDER BY nome',
     'categorias' => 'SELECT nome AS Nome, tipo AS Tipo, cor AS Cor FROM categorias WHERE usuario_id = ? ORDER BY tipo, nome',
 ];

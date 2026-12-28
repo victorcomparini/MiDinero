@@ -2,7 +2,7 @@
 require __DIR__ . '/../src/inicio.php';
 
 const POR_PAGINA = 50;
-const TIPOS_FILTRO = TIPOS_LANCAMENTO + ['fatura' => 'Pagamento de fatura'];
+const TIPOS_FILTRO = TIPOS_LANCAMENTO + ['fatura' => 'Pagamento de fatura', 'poupanca' => 'Poupança'];
 
 $usuario = exigirLogin();
 $uid = (int) $usuario['id'];
@@ -98,16 +98,18 @@ cabecalho('Lançamentos', $usuario, 'lancamentos.php');
         $detalhe = 'De ' . $l['banco'] . ' para ' . $l['destino'];
     } elseif ($l['tipo'] === 'fatura') {
         $detalhe = 'Paga com ' . $l['banco'] . '. As compras já contaram como gasto';
+    } elseif ($l['tipo'] === 'poupanca') {
+        $detalhe = ($l['destino'] === 'deposito' ? 'Saiu de ' : 'Entrou em ') . $l['banco'];
     } else {
         $forma = (FORMAS[$l['forma'] ?? ''] ?? '') . ($l['parcelas'] > 1 ? ' em ' . $l['parcelas'] . ' vezes' : '');
         $detalhe = implode(', ', array_filter([$l['categoria'], $l['banco'], $forma]));
     }
-    $link = $l['tipo'] === 'fatura' ? 'fatura.php?id=' . $l['id']
+    $link = in_array($l['tipo'], ['fatura', 'poupanca'], true) ? $l['tipo'] . '.php?id=' . $l['id']
         : ($l['cobranca_id'] ? 'cobranca.php?id=' . $l['cobranca_id'] : 'lancamento.php?tipo=' . $l['tipo'] . '&id=' . $l['id']); ?>
     <li><a href="<?= e($link) ?>">
         <span class="cor" style="background:<?= e($l['cor'] ?? 'transparent') ?>"></span>
         <span class="lista-texto"><b><?= e($l['texto'] ?: 'Transferência') ?></b><span><?= e($detalhe) ?></span></span>
-        <span class="lista-valor <?= $l['tipo'] ?>"><?= ['despesa' => '−', 'entrada' => '+', 'transferencia' => '', 'fatura' => ''][$l['tipo']] . dinheiro($l['valor']) ?></span>
+        <span class="lista-valor <?= $l['tipo'] ?>"><?= ['despesa' => '−', 'entrada' => '+', 'transferencia' => '', 'fatura' => '', 'poupanca' => ''][$l['tipo']] . dinheiro($l['valor']) ?></span>
     </a></li>
 <?php endforeach ?>
 </ul>
