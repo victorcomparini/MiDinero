@@ -23,6 +23,9 @@ if (recebeuPost()) {
         }
         transacao(function () use ($uid, $id, $destino, $outras): void {
             if (isset($outras[$destino])) {
+                executar('INSERT IGNORE INTO dashboard_bloco_categorias (bloco_id, categoria_id, usuario_id)
+                    SELECT bloco_id, ?, usuario_id FROM dashboard_bloco_categorias WHERE categoria_id = ? AND usuario_id = ?', [$destino, $id, $uid]);
+                executar('DELETE FROM dashboard_bloco_categorias WHERE categoria_id = ? AND usuario_id = ?', [$id, $uid]);
                 executar('UPDATE contas_mensais SET categoria_id = ? WHERE categoria_id = ? AND usuario_id = ?', [$destino, $id, $uid]);
                 executar('UPDATE entradas SET categoria_id = ? WHERE categoria_id = ? AND usuario_id = ?', [$destino, $id, $uid]);
                 executar('UPDATE despesas SET categoria_id = ? WHERE categoria_id = ? AND usuario_id = ?', [$destino, $id, $uid]);

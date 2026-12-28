@@ -10,7 +10,7 @@ $semana = contasDaSemana($uid);
 $gastos = gastosPorCategoria($uid, mesAtual());
 $totalGasto = array_sum(array_column($gastos, 'total'));
 $meses = movimentoPorMes($uid, 6);
-$topo = topoDaEscala(max(array_merge(array_column($meses, 'entrou'), array_column($meses, 'saiu'))));
+$temMovimento = array_sum(array_column($meses, 'entrou')) + array_sum(array_column($meses, 'saiu')) > 0;
 $categorias = array_column(categoriasDe($uid, 'despesa'), 'nome', 'id');
 $poupancas = poupancasDe($uid);
 $meios = meiosDePagamento($uid);
@@ -21,6 +21,9 @@ foreach (cartoesDe($uid) as $cartao) {
 }
 
 cabecalho('Início', $usuario, 'index.php');
+if ($bancos) {
+    abasDeDashboards($uid);
+}
 ?>
 <?php if (!$bancos): ?>
 <h1>Comece pelos seus bancos</h1>
@@ -97,51 +100,22 @@ cabecalho('Início', $usuario, 'index.php');
 <h2>Gastos de <?= MESES[(int) mesAtual()->format('n')] ?></h2>
 <?php if ($gastos): ?>
 <p>Total de <b><?= dinheiro($totalGasto) ?></b>.</p>
-<ul class="barras">
-<?php foreach ($gastos as $g): ?>
-    <li><a href="lancamentos.php?tipo=despesa&amp;categoria=<?= (int) $g['id'] ?>">
-        <span class="barras-nome"><?= e($g['nome']) ?></span>
-        <span class="barras-valor"><?= dinheiro($g['total']) ?></span>
-        <span class="barras-trilho"><span style="width:<?= altura((float) $g['total'], (float) $gastos[0]['total']) ?>"></span></span>
-    </a></li>
-<?php endforeach ?>
-</ul>
+<?php graficoBarras(array_map(fn (array $g): array => $g + ['link' => 'lancamentos.php?tipo=despesa&categoria=' . $g['id']], $gastos), 'saiu') ?>
 <?php else: ?>
 <p>Nenhum gasto registrado neste mês.</p>
 <?php endif ?>
 </section>
 
-<?php if ($topo > 0): ?>
+<?php if ($temMovimento): ?>
 <section>
 <h2>Quanto entrou e quanto saiu</h2>
 <div class="grafico">
-    <p class="legenda"><span class="chave entrou"></span>Entrou <span class="chave saiu"></span>Saiu <small>em reais</small></p>
-    <div class="colunas" aria-hidden="true">
-        <div class="escala"><?php foreach ([1, 0.5] as $parte): ?><span style="top:<?= (1 - $parte) * 100 ?>%"><?= number_format($topo * $parte, $topo < 10 ? 2 : 0, ',', '.') ?></span><?php endforeach ?></div>
-    <?php foreach ($meses as $m): $nomeMes = mb_substr(MESES[(int) $m['mes']->format('n')], 0, 3); ?>
-        <div class="coluna-mes" tabindex="-1">
-            <div class="par">
-                <span class="entrou" style="height:<?= altura($m['entrou'], $topo) ?>"></span>
-                <span class="saiu" style="height:<?= altura($m['saiu'], $topo) ?>"></span>
-            </div>
-            <span><?= $nomeMes ?></span>
-            <div class="dica"><b><?= primeiraMaiuscula(mesPorExtenso($m['mes'])) ?></b>
-                <span><span class="chave entrou"></span>Entrou <?= dinheiro($m['entrou']) ?></span>
-                <span><span class="chave saiu"></span>Saiu <?= dinheiro($m['saiu']) ?></span></div>
-        </div>
-    <?php endforeach ?>
-    </div>
-    <details>
-        <summary>Ver os valores em tabela</summary>
-        <div class="rolagem"><table>
-            <thead><tr><th scope="col">Mês</th><th scope="col">Entrou</th><th scope="col">Saiu</th><th scope="col">Sobrou</th></tr></thead>
-            <tbody>
-            <?php foreach (array_reverse($meses) as $m): ?>
-                <tr><th scope="row"><?= $m['mes']->format('m/Y') ?></th><td><?= dinheiro($m['entrou']) ?></td><td><?= dinheiro($m['saiu']) ?></td><td><?= dinheiro($m['entrou'] - $m['saiu']) ?></td></tr>
-            <?php endforeach ?>
-            </tbody>
-        </table></div>
-    </details>
+<?php
+graficoColunas(array_map(fn (array $m): array => ['rotulo' => mb_substr(MESES[(int) $m['mes']->format('n')], 0, 3),
+    'titulo' => primeiraMaiuscula(mesPorExtenso($m['mes'])), 'valores' => [$m['entrou'], $m['saiu']]], $meses), [SERIE_GANHOS, SERIE_GASTOS]);
+tabelaDeValores(['Mês', 'Entrou', 'Saiu', 'Sobrou'],
+    array_map(fn (array $m): array => [$m['mes']->format('m/Y'), $m['entrou'], $m['saiu'], $m['entrou'] - $m['saiu']], array_reverse($meses)));
+?>
 </div>
 </section>
 <?php endif ?>

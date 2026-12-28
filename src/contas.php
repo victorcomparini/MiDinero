@@ -194,7 +194,8 @@ function categoriasDe(int $usuarioId, ?string $tipo = null): array
     return buscarTodos('SELECT k.*,
             (SELECT COUNT(*) FROM contas_mensais m WHERE m.categoria_id = k.id) +
             (SELECT COUNT(*) FROM despesas d WHERE d.categoria_id = k.id) +
-            (SELECT COUNT(*) FROM entradas n WHERE n.categoria_id = k.id) AS usos
+            (SELECT COUNT(*) FROM entradas n WHERE n.categoria_id = k.id) +
+            (SELECT COUNT(*) FROM dashboard_bloco_categorias c WHERE c.categoria_id = k.id) AS usos
         FROM categorias k WHERE k.usuario_id = ?' . ($tipo ? ' AND k.tipo = ?' : '') . ' ORDER BY k.tipo, k.nome',
         $tipo ? [$usuarioId, $tipo] : [$usuarioId]);
 }
