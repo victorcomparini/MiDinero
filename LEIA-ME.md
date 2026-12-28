@@ -21,6 +21,8 @@ Uma vez por semana, um resumo lista tudo o que vence nos 7 dias seguintes.
 | --- | --- | --- | --- |
 | ![Contas atrasadas, a vencer e pagas](docs/mes.png) | ![Fatura com as compras e as parcelas](docs/fatura.png) | ![Simulador com gráfico comparando o guardado e o total](docs/simulador.png) | ![Tela inicial no celular](docs/celular.png) |
 
+![Dashboard montado pelo usuário com os gastos do carro](docs/dashboard.png)
+
 ## O que já faz
 
 - Cadastro com confirmação de e-mail, login e recuperação de senha
@@ -33,6 +35,7 @@ Uma vez por semana, um resumo lista tudo o que vence nos 7 dias seguintes.
 - Transferências entre os próprios bancos, que não contam como gasto
 - Lançamentos com filtro por período, tipo, categoria, banco ou cartão e forma de pagamento
 - Tela inicial com saldos, contas da semana, gastos por categoria e quanto entrou e saiu por mês
+- Dashboards montados por você: cada bloco combina um dado, categorias, um período e um gráfico, na ordem que quiser
 - Vários bancos, com saldo de cada um e a soma de todos
 - Categorias personalizadas
 - Exportação dos dados em CSV e exclusão completa da conta
@@ -44,12 +47,12 @@ Uma vez por semana, um resumo lista tudo o que vence nos 7 dias seguintes.
 - [x] Fase 2: despesas, entradas e transferências entre bancos
 - [x] Fase 3: cartão de crédito e faturas
 - [x] Fase 4: poupança e simulador de rendimento
-- [ ] Fase 5: dashboards montados pelo usuário
+- [x] Fase 5: dashboards montados pelo usuário
 - [ ] Fase 6: projetos de compra com acompanhamento de preço
 
 ## Tecnologia
 
-PHP 8 sem framework, MySQL ou MariaDB, JavaScript e CSS puros. A única biblioteca é o [PHPMailer](https://github.com/PHPMailer/PHPMailer), incluído no projeto.
+PHP 8 sem framework, MySQL ou MariaDB, JavaScript e CSS puros. Os gráficos são feitos em HTML e SVG, sem biblioteca. A única dependência é o [PHPMailer](https://github.com/PHPMailer/PHPMailer), incluído no projeto.
 
 ## Instalar no XAMPP
 

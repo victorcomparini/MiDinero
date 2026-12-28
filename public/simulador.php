@@ -58,11 +58,7 @@ cabecalho('Simulador de rendimento', $usuario, 'bancos.php');
 
 <?php if ($linhas):
     $fim = end($linhas);
-    $topo = topoDaEscala(max($fim['total'], $fim['guardado'], $linhas[0]['total']));
-    $ultimo = count($linhas) - 1;
-    $traco = fn (string $campo): string => implode(' ', array_map(
-        fn (int $i): string => sprintf('%.2F,%.2F', $i / $ultimo * 100, 100 - $linhas[$i][$campo] / $topo * 100), array_keys($linhas)));
-    $pontos = array_map(fn (array $l): array => [$l['data']->format('d/m/Y'), $l['guardado'], $l['total']], $linhas); ?>
+    $ultimo = count($linhas) - 1; ?>
 <section>
 <h2>Em <?= $fim['data']->format('d/m/Y') ?> você teria <?= dinheiro($fim['total']) ?></h2>
 <dl class="dados">
@@ -70,30 +66,14 @@ cabecalho('Simulador de rendimento', $usuario, 'bancos.php');
     <div><dt>Renderia</dt><dd><?= dinheiro($fim['total'] - $fim['guardado']) ?></dd></div>
 </dl>
 <div class="grafico">
-    <p class="legenda"><span class="chave entrou"></span>Total com rendimento <span class="chave guardado"></span>Só o que você guardou <small>em reais</small></p>
-    <div class="linhas" data-pontos="<?= e(json_encode($pontos)) ?>" data-topo="<?= $topo ?>" aria-hidden="true">
-        <div class="escala"><?php foreach ([1, 0.5] as $parte): ?><span style="top:<?= (1 - $parte) * 100 ?>%"><?= number_format($topo * $parte, $topo < 10 ? 2 : 0, ',', '.') ?></span><?php endforeach ?></div>
-        <div class="area">
-            <svg viewBox="0 0 100 100" preserveAspectRatio="none">
-                <polyline class="traco-guardado" points="<?= $traco('guardado') ?>"/>
-                <polyline class="traco-total" points="<?= $traco('total') ?>"/>
-            </svg>
-            <span class="cursor" hidden></span>
-            <div class="dica" hidden><b></b><span><span class="chave entrou"></span>Total <span data-total></span></span><span><span class="chave guardado"></span>Guardado <span data-guardado></span></span></div>
-        </div>
-        <div class="datas"><span><?= $linhas[0]['data']->format('m/Y') ?></span><span><?= $fim['data']->format('m/Y') ?></span></div>
-    </div>
-    <details>
-        <summary>Ver os valores em tabela</summary>
-        <div class="rolagem"><table>
-            <thead><tr><th scope="col">Data</th><th scope="col">Guardado</th><th scope="col">Rendimento</th><th scope="col">Total</th></tr></thead>
-            <tbody>
-            <?php foreach ($linhas as $i => $l): if ($ultimo <= 36 || $i % 12 === 0 || $i === $ultimo): ?>
-                <tr><th scope="row"><?= $l['data']->format('d/m/Y') ?></th><td><?= dinheiro($l['guardado']) ?></td><td><?= dinheiro($l['total'] - $l['guardado']) ?></td><td><?= dinheiro($l['total']) ?></td></tr>
-            <?php endif; endforeach ?>
-            </tbody>
-        </table></div>
-    </details>
+<?php
+graficoLinhas(array_map(fn (array $l): array => ['rotulo' => $ultimo < 12 ? mb_substr(MESES[(int) $l['data']->format('n')], 0, 3) : $l['data']->format('m/Y'), 'titulo' => $l['data']->format('d/m/Y'), 'valores' => [$l['total'], $l['guardado']]], $linhas),
+    [['nome' => 'Total com rendimento', 'classe' => 'entrou'], ['nome' => 'Só o que você guardou', 'classe' => 'guardado']]);
+// Em prazos longos, a tabela mostra um valor por ano.
+$daTabela = array_filter($linhas, fn (int $i): bool => $ultimo <= 36 || $i % 12 === 0 || $i === $ultimo, ARRAY_FILTER_USE_KEY);
+tabelaDeValores(['Data', 'Guardado', 'Rendimento', 'Total'],
+    array_map(fn (array $l): array => [$l['data']->format('d/m/Y'), $l['guardado'], $l['total'] - $l['guardado'], $l['total']], $daTabela));
+?>
 </div>
 <p class="nota">Considera juros compostos por dia corrido, com a mesma taxa até o fim. O primeiro depósito mensal é daqui a um mês e o último, no fim do prazo. Não desconta imposto nem inflação.</p>
 </section>

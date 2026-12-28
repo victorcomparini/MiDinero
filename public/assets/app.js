@@ -61,7 +61,7 @@ document.querySelectorAll('form[data-taxa]').forEach((form) => {
     atualizar();
 });
 
-// Gráfico do simulador: mostra os valores do mês mais próximo do ponteiro.
+// Gráficos de linha: mostram os valores do ponto mais próximo do ponteiro.
 document.querySelectorAll('.linhas').forEach((grafico) => {
     const pontos = JSON.parse(grafico.dataset.pontos);
     const area = grafico.querySelector('.area');
@@ -74,8 +74,7 @@ document.querySelectorAll('.linhas').forEach((grafico) => {
         const i = Math.round(parte * (pontos.length - 1));
         const x = i / (pontos.length - 1);
         dica.querySelector('b').textContent = pontos[i][0];
-        dica.querySelector('[data-guardado]').textContent = reais(pontos[i][1]);
-        dica.querySelector('[data-total]').textContent = reais(pontos[i][2]);
+        dica.querySelectorAll('[data-valor]').forEach((campo, serie) => { campo.textContent = reais(pontos[i][serie + 1]); });
         cursor.hidden = dica.hidden = false;
         cursor.style.left = `${x * 100}%`;
         dica.style.left = `${Math.min(Math.max(0, x * caixa.width - dica.offsetWidth / 2), caixa.width - dica.offsetWidth)}px`;
@@ -84,6 +83,16 @@ document.querySelectorAll('.linhas').forEach((grafico) => {
     area.addEventListener('pointerdown', mostrar);
     area.addEventListener('pointerleave', () => { cursor.hidden = dica.hidden = true; });
 });
+
+// No bloco do dashboard, mostra só as categorias do dado escolhido.
+const formBloco = document.getElementById('form-bloco');
+if (formBloco) {
+    const atualizar = () => formBloco.querySelectorAll('[data-dado]').forEach((grupo) => {
+        grupo.hidden = grupo.dataset.dado !== formBloco.elements.dado.value;
+    });
+    formBloco.addEventListener('change', atualizar);
+    atualizar();
+}
 
 const formConta = document.getElementById('form-conta');
 if (formConta) {

@@ -258,6 +258,29 @@ conferir('outro usuário não vê a poupança', null, buscarPoupanca($beto, $via
 conferir('o banco de dados recusa movimento em poupança de outro usuário', true, recusado(fn () => salvarMovimento($beto, $viagem, 0,
     ['tipo' => 'acerto', 'valor' => '1.00', 'data' => '2027-01-31', 'conta_bancaria_id' => null])));
 
+// Dashboards
+agora($dia('2027-01-31 09:00'));
+conferir('períodos dos blocos', ['2027-01 1', '2026-12 1', '2026-08 6', '2027-01 1', '2026-01 12'], array_map(function (string $p): string {
+    [$de, $quantos] = mesesDoPeriodo($p);
+    return $de->format('Y-m') . " $quantos";
+}, ['este_mes', 'mes_passado', '6_meses', 'este_ano', 'ano_passado']));
+$painel = criarDashboard($ana, 'Casa', $categoriaAna);
+$blocos = blocosDe($ana, $painel);
+conferir('modelo cria três blocos da categoria', [3, [$categoriaAna]], [count($blocos), array_keys($blocos[0]['categorias'])]);
+conferir('bloco soma os gastos da categoria', 305.0, calcularBloco($ana, $blocos[0])['totais'][0]);
+$mercado = (int) array_column(categoriasDe($ana, 'despesa'), 'id', 'nome')['Mercado'];
+conferir('bloco de outra categoria não soma', 0.0, calcularBloco($ana, array_merge($blocos[0], ['categorias' => [$mercado => 'Mercado']]))['totais'][0]);
+$entrouSaiu = calcularBloco($ana, ['dado' => 'comparacao', 'periodo' => '3_meses', 'categorias' => []]);
+conferir('comparação junta entradas e saídas', [[1000.0, 305.0], 3, [1000.0, 305.0]], [$entrouSaiu['totais'], count($entrouSaiu['pontos']), $entrouSaiu['pontos'][2]['valores']]);
+conferir('título automático', 'Gastos com A, B e C', assuntoDoBloco(['dado' => 'gastos', 'categorias' => ['A', 'B', 'C']]));
+moverBloco($ana, $painel, (int) $blocos[2]['id'], -1);
+conferir('mover troca com o vizinho', [$blocos[0]['id'], $blocos[2]['id'], $blocos[1]['id']], array_column(blocosDe($ana, $painel), 'id'));
+moverBloco($ana, $painel, (int) $blocos[0]['id'], -1);
+conferir('o primeiro não sobe', $blocos[0]['id'], blocosDe($ana, $painel)[0]['id']);
+conferir('outro usuário não vê o dashboard', [null, []], [buscarDashboard($beto, $painel), blocosDe($beto, $painel)]);
+conferir('o banco de dados recusa bloco em dashboard de outro usuário', true, recusado(fn () => gravarBloco($beto, $painel, 0,
+    ['titulo' => '', 'dado' => 'gastos', 'periodo' => 'este_mes', 'grafico' => 'numero'], [])));
+
 // Falha no envio: tenta de novo, sem duplicar o que já saiu
 $quebrar = function (): void {
     throw new RuntimeException('Falha proposital do teste');
@@ -274,7 +297,8 @@ conferir('excluir apaga tudo do usuário', 0, (int) buscarUm('SELECT (SELECT COU
     + (SELECT COUNT(*) FROM contas_mensais) + (SELECT COUNT(*) FROM contas_bancarias)
     + (SELECT COUNT(*) FROM entradas) + (SELECT COUNT(*) FROM transferencias)
     + (SELECT COUNT(*) FROM parcelas) + (SELECT COUNT(*) FROM faturas) + (SELECT COUNT(*) FROM cartoes)
-    + (SELECT COUNT(*) FROM poupancas) + (SELECT COUNT(*) FROM poupanca_movimentos) + (SELECT COUNT(*) FROM poupanca_taxas) AS n')['n']);
+    + (SELECT COUNT(*) FROM poupancas) + (SELECT COUNT(*) FROM poupanca_movimentos) + (SELECT COUNT(*) FROM poupanca_taxas)
+    + (SELECT COUNT(*) FROM dashboards) + (SELECT COUNT(*) FROM dashboard_blocos) + (SELECT COUNT(*) FROM dashboard_bloco_categorias) AS n')['n']);
 conferir('excluir não afeta os outros', count(CATEGORIAS_INICIAIS), count(categoriasDe($beto)));
 
 // Limpa o que os testes criaram

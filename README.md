@@ -23,6 +23,8 @@ Once a week, a summary lists everything due in the following 7 days.
 | --- | --- | --- | --- |
 | ![Overdue, upcoming and paid bills](docs/mes.png) | ![Card statement with purchases and installments](docs/fatura.png) | ![Yield simulator with a chart comparing deposits and total](docs/simulador.png) | ![Home page on a phone](docs/celular.png) |
 
+![User-built dashboard about car expenses](docs/dashboard.png)
+
 ## Features
 
 - Sign-up with email confirmation, login and password recovery
@@ -35,6 +37,7 @@ Once a week, a summary lists everything due in the following 7 days.
 - Transfers between your own banks, which never count as spending
 - Transactions filtered by period, type, category, bank or card, and payment method
 - Home page with balances, bills due this week, spending by category, and income versus spending by month
+- User-built dashboards: each block combines a metric, categories, a period and a chart, and blocks can be reordered
 - Multiple bank accounts, with individual and combined balances
 - Custom categories
 - CSV export and full account deletion
@@ -46,12 +49,12 @@ Once a week, a summary lists everything due in the following 7 days.
 - [x] Phase 2: expenses, income and transfers between banks
 - [x] Phase 3: credit cards and statements
 - [x] Phase 4: savings and a yield simulator
-- [ ] Phase 5: user-built dashboards
+- [x] Phase 5: user-built dashboards
 - [ ] Phase 6: purchase projects with price tracking
 
 ## Tech stack
 
-PHP 8 with no framework, MySQL or MariaDB, and plain JavaScript and CSS. The only library is [PHPMailer](https://github.com/PHPMailer/PHPMailer), bundled with the project.
+PHP 8 with no framework, MySQL or MariaDB, and plain JavaScript and CSS. Charts are drawn in HTML and SVG, with no charting library. The only dependency is [PHPMailer](https://github.com/PHPMailer/PHPMailer), bundled with the project.
 
 ## Getting started
 
