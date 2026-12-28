@@ -19,9 +19,9 @@ The interface is in Brazilian Portuguese, and so are the code and its comments.
 
 Once a week, a summary lists everything due in the following 7 days.
 
-| Bills of the month | Card statement | Adding a bill | On a phone |
+| Bills of the month | Card statement | Yield simulator | On a phone |
 | --- | --- | --- | --- |
-| ![Overdue, upcoming and paid bills](docs/mes.png) | ![Card statement with purchases and installments](docs/fatura.png) | ![Form for adding a monthly bill, with a preview of the email subjects](docs/conta.png) | ![Home page on a phone](docs/celular.png) |
+| ![Overdue, upcoming and paid bills](docs/mes.png) | ![Card statement with purchases and installments](docs/fatura.png) | ![Yield simulator with a chart comparing deposits and total](docs/simulador.png) | ![Home page on a phone](docs/celular.png) |
 
 ## Features
 
@@ -30,6 +30,8 @@ Once a week, a summary lists everything due in the following 7 days.
 - Expenses and income, with an expense logged in seconds by typing just the amount and category
 - Credit cards: each purchase goes to the right statement based on the closing day, in up to 48 installments
 - Card statements with their own email reminders, deducted from the bank balance only when paid
+- Savings with daily compound interest, showing how much you put in and how much it earned
+- Yield simulator with monthly deposits, a chart and a month-by-month table
 - Transfers between your own banks, which never count as spending
 - Transactions filtered by period, type, category, bank or card, and payment method
 - Home page with balances, bills due this week, spending by category, and income versus spending by month
@@ -43,7 +45,7 @@ Once a week, a summary lists everything due in the following 7 days.
 - [x] Phase 1: accounts, banks, categories, monthly bills and reminders
 - [x] Phase 2: expenses, income and transfers between banks
 - [x] Phase 3: credit cards and statements
-- [ ] Phase 4: savings and a yield simulator
+- [x] Phase 4: savings and a yield simulator
 - [ ] Phase 5: user-built dashboards
 - [ ] Phase 6: purchase projects with price tracking
 
@@ -60,12 +62,7 @@ You need PHP 8.0 or newer, MySQL or MariaDB, and Apache with `mod_rewrite`. XAMP
        git clone https://github.com/victorcomparini/MiDinero.git
 
 2. Copy `config/config.exemplo.php` to `config/config.php` and adjust the database settings if needed.
-3. With the database server running, create the tables:
-
-       php bin/instalar.php
-
-   On Windows with XAMPP, double-click `instalar.bat` instead.
-4. Open http://localhost/MiDinero and create an account.
+3. Start Apache and the database server, open http://localhost/MiDinero and create an account. The app creates the database on its own.
 
 The app starts in test mode: emails are stored rather than sent, and you can read them at http://localhost/MiDinero/emails-locais.php. The confirmation link shows up there.
 
@@ -75,7 +72,7 @@ To see which reminders would go out on any given date, without changing the data
 
 ### Updating
 
-Run `git pull`, then `php bin/instalar.php` again. It applies only the missing database changes and keeps your data.
+Run `git pull`. With `'ambiente' => 'local'`, the database updates itself the next time you open the app. On a server, run `php bin/instalar.php`. Either way, your data is kept.
 
 ### Sending real emails
 
