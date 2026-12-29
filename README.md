@@ -23,9 +23,9 @@ Once a week, a summary lists everything due in the following 7 days.
 | --- | --- | --- | --- |
 | ![Overdue, upcoming and paid bills](docs/mes.png) | ![Card statement with purchases and installments](docs/fatura.png) | ![Yield simulator with a chart comparing deposits and total](docs/simulador.png) | ![Home page on a phone](docs/celular.png) |
 
-| Your own dashboards | Purchase projects |
-| --- | --- |
-| ![User-built dashboard about car expenses](docs/dashboard.png) | ![Fridge prices in two stores, with a price history chart](docs/projeto.png) |
+| Your own dashboards | Purchase projects | Home inventory |
+| --- | --- | --- |
+| ![User-built dashboard about car expenses](docs/dashboard.png) | ![Fridge prices in two stores, with a price history chart](docs/projeto.png) | ![Household items by room, with warranties about to end](docs/inventario.png) |
 
 ## Features
 
@@ -41,6 +41,7 @@ Once a week, a summary lists everything due in the following 7 days.
 - Home page with balances, bills due this week, spending by category, and income versus spending by month
 - User-built dashboards: each block combines a metric, categories, a period and a chart, and blocks can be reordered
 - Purchase projects: track the price of something in several stores, set a target price and turn it into an expense when you buy it
+- Home inventory: furniture and appliances by room, with total value, maintenance log, photo, receipt and manual, plus an email before each warranty ends
 - Multiple bank accounts, with individual and combined balances
 - Custom categories
 - CSV export and full account deletion
@@ -54,6 +55,7 @@ Once a week, a summary lists everything due in the following 7 days.
 - [x] Phase 4: savings and a yield simulator
 - [x] Phase 5: user-built dashboards
 - [x] Phase 6: purchase projects with price tracking
+- [x] Home inventory: furniture and appliances
 
 ## Tech stack
 
@@ -93,6 +95,7 @@ Fill in the `smtp` block in `config/config.php`, set `'modo' => 'smtp'`, and run
 - Prepared statements, CSRF tokens on every form, escaped output and a Content Security Policy.
 - Login attempts are limited, and changing the password ends all other sessions.
 - Only the `public` folder is served to the browser.
+- Uploaded files are checked by content, stored outside `public` under random names, and served only to their owner.
 
 ## Tests
 
@@ -111,7 +114,7 @@ GitHub Actions runs them on several PHP versions for every push.
 | `banco` | Database migrations, in order |
 | `bin` | Installer and reminder script |
 | `config` | Settings and credentials (`config.php` is never committed) |
-| `armazenamento` | Test emails and error log |
+| `armazenamento` | Inventory files, test emails and error log |
 | `tests` | Automated tests |
 | `lib` | PHPMailer 6.10.0 |
 

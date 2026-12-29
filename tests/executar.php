@@ -326,6 +326,51 @@ conferir('excluir a despesa reabre o projeto', [null, $antes], [buscarProjeto($a
 conferir('outro usuário não vê o projeto', null, buscarProjeto($beto, $projeto));
 conferir('o banco de dados recusa loja em projeto de outro usuário', true, recusado(fn () => salvarLoja($beto, $projeto, 0, 'x', '', null)));
 
+// Inventário
+agora($dia('2027-01-31 09:00'));
+$geladeira = gravarLinha('itens', $ana, 0, ['nome' => 'Geladeira', 'tipo' => 'eletrodomestico', 'comodo' => 'Cozinha', 'valor_pago' => '2650.00',
+    'garantia_ate' => '2027-03-02', 'garantia_aviso' => 10, 'projeto_id' => $projeto]);
+$sofa = gravarLinha('itens', $ana, 0, ['nome' => 'Sofá', 'tipo' => 'movel', 'comodo' => 'Sala', 'valor_pago' => '1800.00', 'valor_atual' => '900.00', 'garantia_aviso' => null]);
+conferir('valor atual substitui o valor pago', 3550.0, (float) array_sum(array_column(itensDe($ana), 'valor')));
+$linha = [];
+$garantia = fn (string $data): array => situacaoDaGarantia(['garantia_ate' => $data, 'garantia_aviso' => 10]);
+conferir('situação da garantia', ['fora', 'perto', 'perto', 'dentro'], array_column([$garantia('2027-01-30'), $garantia('2027-01-31'), $garantia('2027-02-10'), $garantia('2027-02-11')], 0));
+for ($d = $dia('2027-02-18 00:00'); $d < new DateTimeImmutable('2027-03-06'); $d = $d->modify('+1 hour')) {
+    agora($d);
+    foreach (processarLembretes($usuarioAna) as [, $assunto]) {
+        if (strpos($assunto, 'garantia') !== false) {
+            $linha[] = $d->format('d/m H\h') . " $assunto";
+        }
+    }
+}
+conferir('avisa da garantia uma vez só', ['20/02 08h A garantia acaba em 10 dias: Geladeira'], $linha);
+$temporario = tempnam(sys_get_temp_dir(), 'mid');
+$enviar = function (string $conteudo, string $tipo, string $nome = 'arquivo.jpg') use ($ana, $geladeira, $temporario): ?string {
+    file_put_contents($temporario, $conteudo);
+    return guardarArquivo($ana, $geladeira, $tipo, ['error' => UPLOAD_ERR_OK, 'size' => strlen($conteudo), 'tmp_name' => $temporario, 'name' => $nome]);
+};
+conferir('guarda foto e nota em PDF', [null, null], [$enviar("\xFF\xD8\xFF\xE0 foto", 'foto'), $enviar('%PDF-1.4 nota', 'nota', '../../nota fiscal.pdf')]);
+conferir('recusa PHP com nome de imagem', true, $enviar('<?php echo 1;', 'foto', 'foto.jpg') !== null);
+conferir('recusa HTML como nota', true, $enviar('<html><script>', 'nota', 'nota.pdf') !== null);
+conferir('recusa PDF como foto', true, $enviar('%PDF-1.4', 'foto') !== null);
+$arquivos = arquivosDoItem($ana, $geladeira);
+conferir('nome mostrado não tem caminho', 'nota fiscal.pdf', $arquivos[1]['nome']);
+conferir('os arquivos estão no disco', [true, true], array_map(fn (array $a): bool => is_file(caminhoDoArquivo($a)), $arquivos));
+excluirArquivo($beto, $geladeira, (int) $arquivos[0]['id']);
+conferir('outro usuário não vê o item nem apaga arquivos', [null, 2], [buscarItem($beto, $geladeira), count(arquivosDoItem($ana, $geladeira))]);
+conferir('o banco de dados recusa manutenção em item de outro usuário', true, recusado(fn () => gravarLinha('item_manutencoes', $beto, 0,
+    ['item_id' => $geladeira, 'data' => '2027-01-31', 'descricao' => 'x'])));
+gravarLinha('item_manutencoes', $ana, 0, ['item_id' => $geladeira, 'data' => '2027-01-31', 'descricao' => 'Limpeza', 'custo' => '150.00']);
+excluirArquivo($ana, $geladeira, (int) $arquivos[0]['id']);
+conferir('excluir arquivo apaga do disco', false, is_file(caminhoDoArquivo($arquivos[0])));
+$avulso = gravarLinha('itens', $ana, 0, ['nome' => 'Mesa', 'tipo' => 'movel']);
+file_put_contents($temporario, '%PDF-1.4');
+guardarArquivo($ana, $avulso, 'manual', ['error' => UPLOAD_ERR_OK, 'size' => 8, 'tmp_name' => $temporario, 'name' => 'm.pdf']);
+$doAvulso = arquivosDoItem($ana, $avulso)[0];
+excluirItem($ana, $avulso);
+conferir('excluir item apaga os arquivos dele', false, is_file(caminhoDoArquivo($doAvulso)));
+unlink($temporario);
+
 // Falha no envio: tenta de novo, sem duplicar o que já saiu
 $quebrar = function (): void {
     throw new RuntimeException('Falha proposital do teste');
@@ -344,7 +389,9 @@ conferir('excluir apaga tudo do usuário', 0, (int) buscarUm('SELECT (SELECT COU
     + (SELECT COUNT(*) FROM parcelas) + (SELECT COUNT(*) FROM faturas) + (SELECT COUNT(*) FROM cartoes)
     + (SELECT COUNT(*) FROM poupancas) + (SELECT COUNT(*) FROM poupanca_movimentos) + (SELECT COUNT(*) FROM poupanca_taxas)
     + (SELECT COUNT(*) FROM dashboards) + (SELECT COUNT(*) FROM dashboard_blocos) + (SELECT COUNT(*) FROM dashboard_bloco_categorias)
-    + (SELECT COUNT(*) FROM projetos) + (SELECT COUNT(*) FROM projeto_links) + (SELECT COUNT(*) FROM projeto_precos) AS n')['n']);
+    + (SELECT COUNT(*) FROM projetos) + (SELECT COUNT(*) FROM projeto_links) + (SELECT COUNT(*) FROM projeto_precos)
+    + (SELECT COUNT(*) FROM itens) + (SELECT COUNT(*) FROM item_manutencoes) + (SELECT COUNT(*) FROM item_arquivos) AS n')['n']);
+conferir('excluir a conta apaga os arquivos do disco', false, is_dir(pastaDeArquivos($ana)));
 conferir('excluir não afeta os outros', count(CATEGORIAS_INICIAIS), count(categoriasDe($beto)));
 
 // Limpa o que os testes criaram

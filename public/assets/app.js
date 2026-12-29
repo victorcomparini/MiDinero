@@ -94,6 +94,56 @@ if (formBloco) {
     atualizar();
 }
 
+// Atalhos de garantia: somam os meses à data da compra.
+const formItem = document.getElementById('form-item');
+if (formItem) {
+    const c = formItem.elements;
+    const atalhos = formItem.querySelector('.atalho-garantia');
+    const atualizar = () => { atalhos.hidden = !c.comprado_em.value; };
+    atalhos.addEventListener('click', (evento) => {
+        const meses = Number(evento.target.dataset.meses);
+        if (!meses) return;
+        const [ano, mes, dia] = c.comprado_em.value.split('-').map(Number);
+        const ultimoDia = new Date(Date.UTC(ano, mes - 1 + meses + 1, 0)).getUTCDate();
+        const fim = new Date(Date.UTC(ano, mes - 1 + meses, Math.min(dia, ultimoDia)));
+        c.garantia_ate.value = fim.toISOString().slice(0, 10);
+    });
+    c.comprado_em.addEventListener('input', atualizar);
+    atualizar();
+}
+
+// Reduz fotos grandes antes de enviar: chega mais rápido e sem a localização gravada pelo celular.
+document.querySelectorAll('form[data-arquivo]').forEach((form) => {
+    const campo = form.elements.arquivo;
+    const botao = form.querySelector('.botao');
+    campo.addEventListener('change', async () => {
+        const arquivo = campo.files[0];
+        if (!arquivo || !/^image\/(jpeg|png|webp)$/.test(arquivo.type)) return;
+        botao.disabled = true;
+        try {
+            const imagem = await createImageBitmap(arquivo);
+            const escala = Math.min(1, 2000 / Math.max(imagem.width, imagem.height));
+            const tela = document.createElement('canvas');
+            tela.width = Math.round(imagem.width * escala);
+            tela.height = Math.round(imagem.height * escala);
+            const ctx = tela.getContext('2d');
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, tela.width, tela.height);
+            ctx.drawImage(imagem, 0, 0, tela.width, tela.height);
+            const menor = await new Promise((pronto) => { tela.toBlob(pronto, 'image/jpeg', 0.85); });
+            if (menor && campo.files[0] === arquivo) {
+                const lista = new DataTransfer();
+                lista.items.add(new File([menor], arquivo.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }));
+                campo.files = lista.files;
+            }
+        } catch (erro) {
+            // Se não der para reduzir, o arquivo original é enviado e o servidor confere.
+        } finally {
+            botao.disabled = false;
+        }
+    });
+});
+
 const formConta = document.getElementById('form-conta');
 if (formConta) {
     const c = formConta.elements;

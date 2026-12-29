@@ -24,6 +24,11 @@ $consultas = [
     'projetos' => 'SELECT p.nome AS Projeto, p.preco_alvo AS "Preço-alvo", l.loja AS Loja, l.link AS Link, h.data AS Data, h.preco AS "Preço"
         FROM projetos p LEFT JOIN projeto_links l ON l.projeto_id = p.id LEFT JOIN projeto_precos h ON h.link_id = l.id
         WHERE p.usuario_id = ? ORDER BY p.nome, l.loja, h.data',
+    'inventario' => 'SELECT nome AS Item, tipo AS Tipo, comodo AS "Cômodo", modelo AS "Marca e modelo", numero_serie AS "Número de série", comprado_em AS "Comprado em",
+            loja AS Loja, valor_pago AS "Valor pago", valor_atual AS "Valor atual", garantia_ate AS "Garantia até", observacao AS "Observação"
+        FROM itens WHERE usuario_id = ? ORDER BY comodo, nome',
+    'manutencoes' => 'SELECT i.nome AS Item, m.data AS Data, m.descricao AS "O que foi feito", m.custo AS Custo
+        FROM item_manutencoes m JOIN itens i ON i.id = m.item_id WHERE m.usuario_id = ? ORDER BY i.nome, m.data',
     'bancos' => 'SELECT nome AS Nome, banco AS Banco, saldo_inicial AS "Saldo inicial" FROM contas_bancarias WHERE usuario_id = ? ORDER BY nome',
     'categorias' => 'SELECT nome AS Nome, tipo AS Tipo, cor AS Cor FROM categorias WHERE usuario_id = ? ORDER BY tipo, nome',
 ];
