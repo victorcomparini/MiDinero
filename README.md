@@ -23,7 +23,9 @@ Once a week, a summary lists everything due in the following 7 days.
 | --- | --- | --- | --- |
 | ![Overdue, upcoming and paid bills](docs/mes.png) | ![Card statement with purchases and installments](docs/fatura.png) | ![Yield simulator with a chart comparing deposits and total](docs/simulador.png) | ![Home page on a phone](docs/celular.png) |
 
-![User-built dashboard about car expenses](docs/dashboard.png)
+| Your own dashboards | Purchase projects |
+| --- | --- |
+| ![User-built dashboard about car expenses](docs/dashboard.png) | ![Fridge prices in two stores, with a price history chart](docs/projeto.png) |
 
 ## Features
 
@@ -38,6 +40,7 @@ Once a week, a summary lists everything due in the following 7 days.
 - Transactions filtered by period, type, category, bank or card, and payment method
 - Home page with balances, bills due this week, spending by category, and income versus spending by month
 - User-built dashboards: each block combines a metric, categories, a period and a chart, and blocks can be reordered
+- Purchase projects: track the price of something in several stores, set a target price and turn it into an expense when you buy it
 - Multiple bank accounts, with individual and combined balances
 - Custom categories
 - CSV export and full account deletion
@@ -50,7 +53,7 @@ Once a week, a summary lists everything due in the following 7 days.
 - [x] Phase 3: credit cards and statements
 - [x] Phase 4: savings and a yield simulator
 - [x] Phase 5: user-built dashboards
-- [ ] Phase 6: purchase projects with price tracking
+- [x] Phase 6: purchase projects with price tracking
 
 ## Tech stack
 
