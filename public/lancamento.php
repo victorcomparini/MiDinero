@@ -11,6 +11,11 @@ if (!empty($atual['cobranca_id'])) {
     // Despesa de conta mensal se altera pela própria conta, para os lembretes acompanharem.
     redirecionar('cobranca.php?id=' . $atual['cobranca_id']);
 }
+// Vindo de um projeto de compra, a despesa já começa preenchida e marca o projeto como comprado.
+$projeto = !$atual && $tipo === 'despesa' && isset($_GET['projeto']) ? (buscarProjeto($uid, idDe($_GET, 'projeto')) ?? naoEncontrado()) : null;
+if (!empty($projeto['despesa_id'])) {
+    redirecionar('projeto.php?id=' . $projeto['id']);
+}
 $bancos = array_column(bancosComSaldo($uid), 'nome', 'id');
 $meios = $tipo === 'despesa' ? meiosDePagamento($uid) : [];
 // Compra com parcela em fatura paga: só dá para mudar a descrição e a categoria.
@@ -46,10 +51,14 @@ if (recebeuPost()) {
     $erros = array_merge($erros, $novos);
     if (!$erros && !$travada) {
         try {
-            salvarLancamento($uid, $tipo, $id, $d);
-        } catch (FaturaPaga $erro) {
+            $projeto ? comprarProjeto($uid, (int) $projeto['id'], $d) : salvarLancamento($uid, $tipo, $id, $d);
+        } catch (FaturaPaga | ProjetoJaComprado $erro) {
             $erros[] = $erro->getMessage();
         }
+    }
+    if (!$erros && $projeto) {
+        avisar($projeto['nome'] . ' comprado por ' . dinheiro($d['valor']) . '.');
+        redirecionar('projeto.php?id=' . $projeto['id']);
     }
     if (!$erros && !$travada) {
         avisar("$nome de " . dinheiro($d['valor']) . ($atual ? ' atualizada.' : ' registrada.'));
@@ -75,6 +84,9 @@ if (!empty($atual['primeira_fatura'])) {
     $mesesFatura += [$atual['primeira_fatura'] => 'A que vence em ' . mesPorExtenso(new DateTimeImmutable($atual['primeira_fatura']))];
 }
 $titulo = $atual ? 'Editar ' . mb_strtolower($nome) : ($tipo === 'transferencia' ? 'Transferir entre bancos' : 'Registrar ' . mb_strtolower($nome));
+if ($projeto) {
+    $titulo = 'Registrar a compra: ' . $projeto['nome'];
+}
 cabecalho($titulo, $usuario, 'lancamentos.php');
 ?>
 <h1><?= e($titulo) ?></h1>
@@ -92,7 +104,7 @@ cabecalho($titulo, $usuario, 'lancamentos.php');
     <p class="aviso"><?= dinheiro($atual['valor']) ?> em <?= dataBr($atual['data']) ?>. Uma parcela está em fatura já paga, então só a categoria e a descrição podem mudar.</p>
     <?php else: ?>
     <div class="lado-a-lado">
-        <label>Valor <input name="valor" inputmode="decimal" data-dinheiro value="<?= e($v('valor')) ?>" placeholder="5,00" required<?= $atual ? '' : ' autofocus' ?>></label>
+        <label>Valor <input name="valor" inputmode="decimal" data-dinheiro value="<?= e($v('valor', isset($projeto['melhor']) ? sprintf('%.2F', $projeto['melhor']) : '')) ?>" placeholder="5,00" required<?= $atual ? '' : ' autofocus' ?>></label>
         <label>Data <input type="date" name="data" max="<?= hoje()->format('Y-m-d') ?>" value="<?= e($v('data', hoje()->format('Y-m-d'))) ?>" required></label>
     </div>
     <?php endif ?>
@@ -107,7 +119,7 @@ cabecalho($titulo, $usuario, 'lancamentos.php');
     <label>Entra em <select name="conta_bancaria_id" required><?= opcoes($bancos, $v('conta_bancaria_id', ultimoBanco($uid))) ?></select></label>
     <?php else: ?>
     <label>Categoria <select name="categoria_id" required><?= opcoes(['' => 'Escolha'] + $categorias, $v('categoria_id')) ?></select></label>
-    <label>Descrição <input name="descricao" value="<?= e($v('descricao')) ?>" maxlength="120" placeholder="Água"><small>Opcional. Sem ela, vale o nome da categoria.</small></label>
+    <label>Descrição <input name="descricao" value="<?= e($v('descricao', $projeto['nome'] ?? '')) ?>" maxlength="120" placeholder="Água"><small>Opcional. Sem ela, vale o nome da categoria.</small></label>
     <?php if (!$travada): ?>
     <div class="lado-a-lado">
         <label>Sai de <select name="meio" required><?= opcoesEmGrupos($meios, campo('meio') ?: ($meioAtual ?: ultimoMeio($uid, $meios))) ?></select></label>
@@ -124,7 +136,7 @@ cabecalho($titulo, $usuario, 'lancamentos.php');
     <?php endif ?>
     <?php endif ?>
     <?php endif ?>
-    <button class="botao"><?= $atual ? 'Salvar ' . mb_strtolower($nome) : ($tipo === 'transferencia' ? 'Transferir' : $titulo) ?></button>
+    <button class="botao"><?= $atual ? 'Salvar ' . mb_strtolower($nome) : ($projeto ? 'Marcar como comprado' : ($tipo === 'transferencia' ? 'Transferir' : e($titulo))) ?></button>
 </form>
 <?php endif ?>
 <?php if ($atual && !$travada): ?>
@@ -133,5 +145,5 @@ cabecalho($titulo, $usuario, 'lancamentos.php');
     <button class="link perigo" data-confirmar="Excluir esta <?= mb_strtolower($nome) ?> de <?= dinheiro($atual['valor']) ?>? O saldo volta ao que era.">Excluir <?= mb_strtolower($nome) ?></button>
 </form>
 <?php endif ?>
-<p><a href="lancamentos.php">Voltar para lançamentos</a></p>
+<p><?php if ($projeto): ?><a href="projeto.php?id=<?= (int) $projeto['id'] ?>">Voltar para o projeto</a><?php else: ?><a href="lancamentos.php">Voltar para lançamentos</a><?php endif ?></p>
 <?php rodape();

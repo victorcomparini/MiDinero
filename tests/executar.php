@@ -281,6 +281,51 @@ conferir('outro usuário não vê o dashboard', [null, []], [buscarDashboard($be
 conferir('o banco de dados recusa bloco em dashboard de outro usuário', true, recusado(fn () => gravarBloco($beto, $painel, 0,
     ['titulo' => '', 'dado' => 'gastos', 'periodo' => 'este_mes', 'grafico' => 'numero'], [])));
 
+// Projetos de compra
+foreach (['www.loja.com.br/x?a=1&b=2' => 'https://www.loja.com.br/x?a=1&b=2', 'http://loja.com' => 'http://loja.com', '' => '',
+    'javascript:alert(1)' => null, 'data:text/html,x' => null, 'geladeira' => null, 'https://loja.com/a b' => null] as $texto => $esperado) {
+    conferir("lê o link \"$texto\"", $esperado, lerLink($texto));
+}
+conferir('nome da loja pelo link', 'loja.com.br', lojaDoLink('https://www.loja.com.br/geladeira'));
+$projeto = gravarLinha('projetos', $ana, 0, ['nome' => 'Geladeira', 'preco_alvo' => '2500.00']);
+$lojaA = salvarLoja($ana, $projeto, 0, 'Loja A', '', null);
+$lojaB = salvarLoja($ana, $projeto, 0, 'Loja B', '', null);
+registrarPreco($ana, $lojaA, '2900.00', $dia('2027-01-10'));
+registrarPreco($ana, $lojaB, '2800.00', $dia('2027-01-12'));
+registrarPreco($ana, $lojaA, '2999.00', $dia('2027-01-14'));
+registrarPreco($ana, $lojaA, '2700.00', $dia('2027-01-14'));
+registrarPreco($ana, $lojaB, '2400.00', $dia('2027-01-15'));
+registrarPreco($ana, $lojaB, '3000.00', $dia('2027-01-16'));
+$g = buscarProjeto($ana, $projeto);
+conferir('melhor preço usa o último de cada loja', [2700.0, 'Loja A', 2400.0, 200.0], [$g['melhor'], $g['melhor_loja'], $g['menor_visto'], $g['falta']]);
+conferir('segundo preço no mesmo dia corrige o primeiro', 2, count($g['lojas'][0]['precos']));
+conferir('menor preço de cada dia', [2900.0, 2900.0, 2800.0, 2800.0, 2700.0, 2400.0, 2700.0], array_values(menorPrecoPorDia($g['lojas'], $dia('2027-01-16'))));
+conferir('escala perto dos preços cobre todos', true, (function (): bool {
+    foreach ([[2400, 2900], [2500, 2500], [9.9, 10.05], [100, 100000]] as [$menor, $maior]) {
+        [$piso, $topo] = faixaDaEscala($menor, $maior);
+        if ($piso > $menor || $topo < $maior || $piso < 0) {
+            return false;
+        }
+    }
+    return true;
+})());
+$antes = $corrente();
+$compraGeladeira = ['valor' => '2650.00', 'data' => '2027-01-31', 'categoria_id' => $categoriaAna, 'conta_bancaria_id' => $bancoAna, 'cartao_id' => null,
+    'descricao' => 'Geladeira', 'forma' => 'pix', 'parcelas' => 1, 'primeira_fatura' => null];
+$despesaGeladeira = comprarProjeto($ana, $projeto, $compraGeladeira);
+conferir('comprar gera a despesa', [$antes - 2650, '2650.00'], [$corrente(), buscarProjeto($ana, $projeto)['pago']]);
+$jaComprado = false;
+try {
+    comprarProjeto($ana, $projeto, $compraGeladeira);
+} catch (ProjetoJaComprado $erro) {
+    $jaComprado = true;
+}
+conferir('não compra duas vezes nem desconta de novo', [true, $antes - 2650], [$jaComprado, $corrente()]);
+excluirLancamento($ana, 'despesa', $despesaGeladeira);
+conferir('excluir a despesa reabre o projeto', [null, $antes], [buscarProjeto($ana, $projeto)['despesa_id'], $corrente()]);
+conferir('outro usuário não vê o projeto', null, buscarProjeto($beto, $projeto));
+conferir('o banco de dados recusa loja em projeto de outro usuário', true, recusado(fn () => salvarLoja($beto, $projeto, 0, 'x', '', null)));
+
 // Falha no envio: tenta de novo, sem duplicar o que já saiu
 $quebrar = function (): void {
     throw new RuntimeException('Falha proposital do teste');
@@ -298,7 +343,8 @@ conferir('excluir apaga tudo do usuário', 0, (int) buscarUm('SELECT (SELECT COU
     + (SELECT COUNT(*) FROM entradas) + (SELECT COUNT(*) FROM transferencias)
     + (SELECT COUNT(*) FROM parcelas) + (SELECT COUNT(*) FROM faturas) + (SELECT COUNT(*) FROM cartoes)
     + (SELECT COUNT(*) FROM poupancas) + (SELECT COUNT(*) FROM poupanca_movimentos) + (SELECT COUNT(*) FROM poupanca_taxas)
-    + (SELECT COUNT(*) FROM dashboards) + (SELECT COUNT(*) FROM dashboard_blocos) + (SELECT COUNT(*) FROM dashboard_bloco_categorias) AS n')['n']);
+    + (SELECT COUNT(*) FROM dashboards) + (SELECT COUNT(*) FROM dashboard_blocos) + (SELECT COUNT(*) FROM dashboard_bloco_categorias)
+    + (SELECT COUNT(*) FROM projetos) + (SELECT COUNT(*) FROM projeto_links) + (SELECT COUNT(*) FROM projeto_precos) AS n')['n']);
 conferir('excluir não afeta os outros', count(CATEGORIAS_INICIAIS), count(categoriasDe($beto)));
 
 // Limpa o que os testes criaram

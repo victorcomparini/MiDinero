@@ -13,6 +13,7 @@ $meses = movimentoPorMes($uid, 6);
 $temMovimento = array_sum(array_column($meses, 'entrou')) + array_sum(array_column($meses, 'saiu')) > 0;
 $categorias = array_column(categoriasDe($uid, 'despesa'), 'nome', 'id');
 $poupancas = poupancasDe($uid);
+$projetos = projetosDe($uid);
 $meios = meiosDePagamento($uid);
 $meio = ultimoMeio($uid, $meios);
 $abertas = [];
@@ -94,6 +95,18 @@ if ($bancos) {
 <?php endif ?>
 <p class="nota"><a href="contas-do-mes.php">Ver todas as contas do mês</a></p>
 </section>
+
+<?php if ($bancos): ?>
+<section>
+<h2>Projetos de compra</h2>
+<?php if ($projetos): ?>
+<?php listaDeProjetos($projetos) ?>
+<p class="nota"><a href="projetos.php">Ver todos os projetos</a></p>
+<?php else: ?>
+<p>Acompanhe o preço do que você quer comprar. <a href="projetos.php">Abrir projetos de compra</a></p>
+<?php endif ?>
+</section>
+<?php endif ?>
 
 <?php if ($bancos): ?>
 <section>

@@ -92,6 +92,19 @@ small { color: var(--apagado); font-size: .875rem; font-weight: 400; }
 .dados dt { color: var(--apagado); font-size: .925rem; }
 .dados dd { margin: 0; font: 700 1.25rem/1.3 var(--condensada); }
 
+/* Projetos de compra */
+.chegou { color: var(--pago) !important; font-weight: 600; }
+.lojas { list-style: none; margin: 0 0 1rem; padding: 0; background: var(--papel); }
+.lojas li { display: grid; grid-template-columns: 1fr auto; gap: .5rem 1rem; padding: 1rem; }
+.lojas li + li { border-top: 1px solid var(--fundo); }
+.loja-nome { min-width: 0; overflow-wrap: anywhere; }
+.loja-nome .nota { display: flex; flex-wrap: wrap; gap: .1rem 1rem; }
+.loja-preco { text-align: right; }
+.loja-preco b { font: 700 1.25rem/1.3 var(--condensada); white-space: nowrap; }
+.loja-preco .nota { display: block; }
+.rapido.preco-novo { grid-column: 1 / 3; grid-template-columns: minmax(0, 10rem) auto; justify-content: start; padding: 0; }
+.escala .base { border-top-color: transparent; transform: translateY(-1.2rem); }
+
 /* Painel */
 .saldo-total { font-size: 2.6rem; font-variant-numeric: tabular-nums; }
 .saldo-total small { display: block; font: 400 1rem/1.5 var(--texto); }
@@ -146,6 +159,11 @@ th:first-child { padding-left: 0; text-align: left; }
     .rapido { grid-template-columns: 1fr 1.4fr; }
     .rapido label:nth-of-type(3), .rapido .botao { grid-column: 1 / 3; }
     .rapido .botao { justify-self: stretch; }
+    .lojas li { grid-template-columns: minmax(0, 1fr); }
+    .lojas .loja-preco { text-align: left; }
+    .lojas .preco-novo { grid-column: 1; }
+    .lojas .preco-novo .botao { grid-column: auto; }
+    .rapido.preco-novo .botao { grid-column: auto; }
     th, td { padding-inline: .3rem; font-size: .875rem; }
 }
 

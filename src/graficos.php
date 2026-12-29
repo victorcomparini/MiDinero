@@ -25,6 +25,23 @@ function topoDaEscala(float $maior): float
     return $maior;
 }
 
+/**
+ * Escala que não começa no zero, para preços que mudam pouco. Devolve [piso, topo] com o meio também redondo.
+ */
+function faixaDaEscala(float $menor, float $maior): array
+{
+    $diferenca = $maior > $menor ? $maior - $menor : max($maior / 5, 1);
+    $base = 10 ** (floor(log10($diferenca)) - 1);
+    foreach ([1, 2, 5, 10, 20, 50, 100, 200] as $vezes) {
+        $passo = $vezes * $base;
+        $piso = floor($menor / $passo) * $passo;
+        if ($piso + 2 * $passo >= $maior) {
+            return [$piso, $piso + 2 * $passo];
+        }
+    }
+    return [0.0, topoDaEscala($maior)];
+}
+
 function topoDosPontos(array $pontos): float
 {
     return topoDaEscala((float) max(array_merge([0], ...array_column($pontos, 'valores'))));
@@ -39,11 +56,13 @@ function legenda(array $series): void
     echo '<small>Valores em reais</small></p>';
 }
 
-function escala(float $topo): void
+function escala(float $topo, float $piso = 0.0): void
 {
     echo '<div class="escala">';
-    foreach ([1, 0.5] as $parte) {
-        echo '<span style="top:' . (1 - $parte) * 100 . '%">' . number_format($topo * $parte, $topo < 10 ? 2 : 0, ',', '.') . '</span>';
+    // Fora do zero, o valor da base também aparece.
+    foreach ($piso > 0 ? [1, 0.5, 0] : [1, 0.5] as $parte) {
+        $valor = $piso + ($topo - $piso) * $parte;
+        echo '<span' . ($parte === 0 ? ' class="base"' : '') . ' style="top:' . (1 - $parte) * 100 . '%">' . number_format($valor, $topo - $piso < 10 ? 2 : 0, ',', '.') . '</span>';
     }
     echo '</div>';
 }
@@ -72,8 +91,11 @@ function graficoColunas(array $pontos, array $series): void
     echo '</div>';
 }
 
-/** Uma linha por série. Com um ponto só não há linha: vira coluna. */
-function graficoLinhas(array $pontos, array $series): void
+/**
+ * Uma linha por série. Com um ponto só não há linha: vira coluna.
+ * Com $aproximar, a escala começa perto do menor valor em vez de no zero.
+ */
+function graficoLinhas(array $pontos, array $series, bool $aproximar = false): void
 {
     $ultimo = count($pontos) - 1;
     if ($ultimo < 1) {
@@ -81,15 +103,20 @@ function graficoLinhas(array $pontos, array $series): void
         return;
     }
     $topo = topoDosPontos($pontos) ?: 1.0;
+    $piso = 0.0;
+    if ($aproximar) {
+        $todos = array_merge(...array_column($pontos, 'valores'));
+        [$piso, $topo] = faixaDaEscala((float) min($todos), (float) max($todos));
+    }
     $dados = array_map(fn (array $p): array => array_merge([$p['titulo']], array_map('floatval', $p['valores'])), $pontos);
     legenda($series);
     echo '<div class="linhas" data-pontos="' . e(json_encode($dados)) . '" aria-hidden="true">';
-    escala($topo);
+    escala($topo, $piso);
     echo '<div class="area"><svg viewBox="0 0 100 100" preserveAspectRatio="none">';
     foreach (array_reverse($series, true) as $s => $serie) {
         $traco = [];
         foreach ($pontos as $i => $p) {
-            $traco[] = sprintf('%.2F,%.2F', $i / $ultimo * 100, 100 - $p['valores'][$s] / $topo * 100);
+            $traco[] = sprintf('%.2F,%.2F', $i / $ultimo * 100, 100 - ($p['valores'][$s] - $piso) / ($topo - $piso) * 100);
         }
         echo '<polyline class="traco-' . e($serie['classe']) . '" points="' . implode(' ', $traco) . '"/>';
     }
@@ -97,7 +124,7 @@ function graficoLinhas(array $pontos, array $series): void
     foreach ($series as $serie) {
         echo '<span><span class="chave ' . e($serie['classe']) . '"></span>' . e($serie['nome']) . ' <span data-valor></span></span>';
     }
-    echo '</div></div><div class="datas' . ($ultimo > 6 ? ' muitas' : '') . '">';
+    echo '</div></div><div class="datas' . ($ultimo > 6 && $ultimo < 12 ? ' muitas' : '') . '">';
     foreach ($pontos as $i => $p) {
         if ($ultimo < 12 || $i === 0 || $i === $ultimo) {
             $borda = $ultimo < 12 ? '' : ($i === 0 ? ' class="comeco"' : ' class="fim"');
