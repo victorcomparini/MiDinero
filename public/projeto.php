@@ -32,6 +32,8 @@ $ate = $comprado ? new DateTimeImmutable($p['comprado_em']) : hoje();
 $porDia = menorPrecoPorDia($p['lojas'], $ate);
 $registros = array_sum(array_map(fn (array $l): int => count($l['precos']), $p['lojas']));
 
+$noInventario = buscarUm('SELECT id FROM itens WHERE projeto_id = ? AND usuario_id = ?', [$id, $uid]);
+
 cabecalho($p['nome'], $usuario, 'index.php');
 ?>
 <h1 class="saldo-total"><small><?= e($p['nome']) ?></small> <?= $comprado ? dinheiro($p['pago']) : ($p['melhor'] === null ? 'Sem preço ainda' : dinheiro($p['melhor'])) ?></h1>
@@ -43,6 +45,11 @@ cabecalho($p['nome'], $usuario, 'index.php');
 </dl>
 <?php endif ?>
 <p class="acoes">
+    <?php if ($noInventario): ?>
+    <a class="botao" href="item.php?id=<?= (int) $noInventario['id'] ?>">Ver no inventário</a>
+    <?php elseif ($comprado): ?>
+    <a class="botao" href="item-editar.php?projeto=<?= $id ?>">Colocar no inventário</a>
+    <?php endif ?>
     <?php if ($comprado): ?>
     <a class="botao secundario" href="lancamento.php?tipo=despesa&amp;id=<?= (int) $p['despesa_id'] ?>">Ver a despesa</a>
     <?php else: ?>

@@ -8,6 +8,9 @@ return [
     // Endereço usado nos links dos e-mails, sem barra no final.
     'url_base' => 'http://localhost/MiDinero',
 
+    // Onde ficam as fotos, notas e manuais do inventário. Vazio: armazenamento/arquivos.
+    'pasta_arquivos' => '',
+
     'fuso' => 'America/Sao_Paulo',
 
     'banco' => [

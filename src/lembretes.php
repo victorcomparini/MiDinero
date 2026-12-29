@@ -100,6 +100,26 @@ function processarLembretes(array $usuario): array
                 $feitos[] = [$situacao, $assunto];
             }
         }
+        // Garantias do inventário: um único e-mail por garantia. A data na chave faz avisar de novo se ela for estendida.
+        $itens = buscarTodos(SQL_ITEM . 'WHERE i.usuario_id = ? AND i.garantia_aviso IS NOT NULL AND i.garantia_ate >= ? ORDER BY i.garantia_ate',
+            [$usuario['id'], hoje()->format('Y-m-d')]);
+        foreach ($itens as $i) {
+            $dias = diasAteVencer($i['garantia_ate']);
+            if ($dias > (int) $i['garantia_aviso']) {
+                continue;
+            }
+            $assunto = 'A garantia acaba ' . ($dias === 0 ? 'hoje' : 'em ' . plural($dias, 'dia', 'dias')) . ': ' . $i['nome'];
+            $situacao = enviarUmaVez($usuario, 'garantia:' . $i['id'] . ':' . $i['garantia_ate'], $assunto,
+                function () use ($usuario, $i, $assunto): void {
+                    $dados = [['Garantia até', dataBr($i['garantia_ate'])], ['Marca e modelo', $i['modelo']], ['Número de série', $i['numero_serie']], ['Loja', $i['loja']]];
+                    enviarEmail($usuario['email'], $usuario['nome'], $assunto,
+                        ['Se algo não funciona bem, este é o momento de acionar a garantia. A nota fiscal, se você enviou, está na página do item.'],
+                        'Ver o item', config('url_base') . '/item.php?id=' . $i['id'], array_values(array_filter($dados, fn (array $l): bool => $l[1] !== '')));
+                });
+            if ($situacao) {
+                $feitos[] = [$situacao, $assunto];
+            }
+        }
     }
 
     $previsto = ultimoResumoPrevisto((int) $usuario['resumo_dia'], (int) $usuario['resumo_hora']);

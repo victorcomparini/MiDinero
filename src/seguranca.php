@@ -40,6 +40,10 @@ function recebeuPost(): bool
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
         return false;
     }
+    // Quando o envio passa do limite do PHP, o formulário inteiro chega vazio.
+    if (!$_POST && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+        paginaDeErro(413, 'Arquivo grande demais', 'O arquivo passou do limite do servidor. Volte e envie um menor.');
+    }
     if (!hash_equals(tokenCsrf(), campo('csrf'))) {
         paginaDeErro(400, 'A página expirou', 'Volte, atualize a página e envie o formulário de novo.');
     }

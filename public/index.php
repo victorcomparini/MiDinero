@@ -14,6 +14,7 @@ $temMovimento = array_sum(array_column($meses, 'entrou')) + array_sum(array_colu
 $categorias = array_column(categoriasDe($uid, 'despesa'), 'nome', 'id');
 $poupancas = poupancasDe($uid);
 $projetos = projetosDe($uid);
+$itens = itensDe($uid);
 $meios = meiosDePagamento($uid);
 $meio = ultimoMeio($uid, $meios);
 $abertas = [];
@@ -97,6 +98,15 @@ if ($bancos) {
 </section>
 
 <?php if ($bancos): ?>
+<section>
+<h2>Inventário</h2>
+<?php if ($itens): ?>
+<p><?= plural(count($itens), 'item', 'itens') ?>, no valor de <b><?= dinheiro(array_sum(array_column($itens, 'valor'))) ?></b>. <a href="inventario.php">Ver inventário</a></p>
+<?php if ($garantias = garantiasAcabando($itens)) { listaDeItens($garantias); } ?>
+<?php else: ?>
+<p>Controle a garantia e as manutenções dos seus móveis e eletrodomésticos. <a href="inventario.php">Abrir inventário</a></p>
+<?php endif ?>
+</section>
 <section>
 <h2>Projetos de compra</h2>
 <?php if ($projetos): ?>

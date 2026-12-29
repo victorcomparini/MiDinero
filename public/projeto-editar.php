@@ -10,7 +10,10 @@ $erros = [];
 
 if (recebeuPost()) {
     if ($atual && campo('acao') === 'excluir') {
-        executar('DELETE FROM projetos WHERE id = ? AND usuario_id = ?', [$id, $uid]);
+        transacao(function () use ($id, $uid): void {
+            executar('UPDATE itens SET projeto_id = NULL WHERE projeto_id = ? AND usuario_id = ?', [$id, $uid]);
+            executar('DELETE FROM projetos WHERE id = ? AND usuario_id = ?', [$id, $uid]);
+        });
         avisar($atual['nome'] . ' excluído.' . ($atual['despesa_id'] ? ' A despesa da compra continua nos lançamentos.' : ''));
         redirecionar('projetos.php');
     }
