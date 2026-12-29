@@ -21,9 +21,9 @@ Uma vez por semana, um resumo lista tudo o que vence nos 7 dias seguintes.
 | --- | --- | --- | --- |
 | ![Contas atrasadas, a vencer e pagas](docs/mes.png) | ![Fatura com as compras e as parcelas](docs/fatura.png) | ![Simulador com gráfico comparando o guardado e o total](docs/simulador.png) | ![Tela inicial no celular](docs/celular.png) |
 
-| Dashboards próprios | Projetos de compra |
-| --- | --- |
-| ![Dashboard montado pelo usuário com os gastos do carro](docs/dashboard.png) | ![Preços da geladeira em duas lojas, com o histórico em gráfico](docs/projeto.png) |
+| Dashboards próprios | Projetos de compra | Inventário |
+| --- | --- | --- |
+| ![Dashboard montado pelo usuário com os gastos do carro](docs/dashboard.png) | ![Preços da geladeira em duas lojas, com o histórico em gráfico](docs/projeto.png) | ![Itens da casa por cômodo, com as garantias acabando](docs/inventario.png) |
 
 ## O que já faz
 
@@ -39,6 +39,7 @@ Uma vez por semana, um resumo lista tudo o que vence nos 7 dias seguintes.
 - Tela inicial com saldos, contas da semana, gastos por categoria e quanto entrou e saiu por mês
 - Dashboards montados por você: cada bloco combina um dado, categorias, um período e um gráfico, na ordem que quiser
 - Projetos de compra: acompanhe o preço em várias lojas, defina um preço-alvo e gere a despesa ao comprar
+- Inventário de móveis e eletrodomésticos por cômodo, com valor total, manutenções, foto, nota fiscal e manual, e e-mail antes de a garantia acabar
 - Vários bancos, com saldo de cada um e a soma de todos
 - Categorias personalizadas
 - Exportação dos dados em CSV e exclusão completa da conta
@@ -52,6 +53,7 @@ Uma vez por semana, um resumo lista tudo o que vence nos 7 dias seguintes.
 - [x] Fase 4: poupança e simulador de rendimento
 - [x] Fase 5: dashboards montados pelo usuário
 - [x] Fase 6: projetos de compra com acompanhamento de preço
+- [x] Inventário de móveis e eletrodomésticos
 
 ## Tecnologia
 
@@ -112,6 +114,7 @@ A tela Ajustes mostra quando a rotina rodou pela última vez e se algum envio fa
 - Consultas preparadas, token CSRF em todos os formulários, saída escapada e Content Security Policy.
 - Limite de tentativas de login, e trocar a senha encerra as outras sessões.
 - Só a pasta `public` é servida pelo navegador.
+- Arquivos enviados são conferidos pelo conteúdo, guardados fora da `public` com nome aleatório e entregues só ao dono.
 
 ## Rodar os testes
 
@@ -128,7 +131,7 @@ Os testes usam um banco separado, `midinero_teste`, que é apagado e recriado a 
 | `banco` | Mudanças no banco de dados, em ordem |
 | `bin` | Instalador e rotina de lembretes |
 | `config` | Configuração e senhas |
-| `armazenamento` | E-mails de teste e registro de erros |
+| `armazenamento` | Arquivos do inventário, e-mails de teste e registro de erros |
 | `lib` | PHPMailer 6.10.0 |
 | `tests` | Testes automáticos |
 
