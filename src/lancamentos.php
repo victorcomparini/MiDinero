@@ -113,7 +113,13 @@ function excluirLancamento(int $usuarioId, string $tipo, int $id): void
     if ($tipo === 'despesa' && compraTemFaturaPaga($usuarioId, $id)) {
         throw new FaturaPaga('Esta compra tem parcela em fatura já paga. Desfaça primeiro o pagamento da fatura.');
     }
-    executar('DELETE FROM ' . TABELAS_LANCAMENTO[$tipo] . ' WHERE id = ? AND usuario_id = ?', [$id, $usuarioId]);
+    transacao(function () use ($usuarioId, $tipo, $id): void {
+        if ($tipo === 'despesa') {
+            // Se era a compra de um projeto, ele volta a ficar em aberto.
+            executar('UPDATE projetos SET despesa_id = NULL WHERE despesa_id = ? AND usuario_id = ?', [$id, $usuarioId]);
+        }
+        executar('DELETE FROM ' . TABELAS_LANCAMENTO[$tipo] . ' WHERE id = ? AND usuario_id = ?', [$id, $usuarioId]);
+    });
 }
 
 /** Banco da última despesa paga por banco, para já vir escolhido. */

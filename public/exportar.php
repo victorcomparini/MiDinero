@@ -21,6 +21,9 @@ $consultas = [
     'poupancas' => 'SELECT p.nome AS "Poupança", m.data AS Data, m.tipo AS Tipo, b.nome AS Banco, m.valor AS Valor
         FROM poupanca_movimentos m JOIN poupancas p ON p.id = m.poupanca_id LEFT JOIN contas_bancarias b ON b.id = m.conta_bancaria_id
         WHERE m.usuario_id = ? ORDER BY p.nome, m.data, m.id',
+    'projetos' => 'SELECT p.nome AS Projeto, p.preco_alvo AS "Preço-alvo", l.loja AS Loja, l.link AS Link, h.data AS Data, h.preco AS "Preço"
+        FROM projetos p LEFT JOIN projeto_links l ON l.projeto_id = p.id LEFT JOIN projeto_precos h ON h.link_id = l.id
+        WHERE p.usuario_id = ? ORDER BY p.nome, l.loja, h.data',
     'bancos' => 'SELECT nome AS Nome, banco AS Banco, saldo_inicial AS "Saldo inicial" FROM contas_bancarias WHERE usuario_id = ? ORDER BY nome',
     'categorias' => 'SELECT nome AS Nome, tipo AS Tipo, cor AS Cor FROM categorias WHERE usuario_id = ? ORDER BY tipo, nome',
 ];

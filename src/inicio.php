@@ -14,6 +14,7 @@ require __DIR__ . '/contas.php';
 require __DIR__ . '/cartoes.php';
 require __DIR__ . '/lancamentos.php';
 require __DIR__ . '/poupancas.php';
+require __DIR__ . '/projetos.php';
 require __DIR__ . '/lembretes.php';
 require __DIR__ . '/graficos.php';
 require __DIR__ . '/dashboards.php';
