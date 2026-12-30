@@ -34,7 +34,7 @@ $registros = array_sum(array_map(fn (array $l): int => count($l['precos']), $p['
 
 $noInventario = buscarUm('SELECT id FROM itens WHERE projeto_id = ? AND usuario_id = ?', [$id, $uid]);
 
-cabecalho($p['nome'], $usuario, 'index.php');
+cabecalho($p['nome'], $usuario, 'projetos.php');
 ?>
 <h1 class="saldo-total"><small><?= e($p['nome']) ?></small> <?= $comprado ? dinheiro($p['pago']) : ($p['melhor'] === null ? 'Sem preço ainda' : dinheiro($p['melhor'])) ?></h1>
 <p<?= !$comprado && $p['falta'] !== null && $p['falta'] <= 0 ? ' class="chegou"' : '' ?>><?= e(situacaoDoProjeto($p)) ?>.</p>

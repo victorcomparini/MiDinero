@@ -33,7 +33,7 @@ if ($enviado) {
     }
 }
 
-cabecalho('Simulador de rendimento', $usuario, 'bancos.php');
+cabecalho('Simulador de rendimento', $usuario, 'simulador.php');
 ?>
 <h1>Simulador de rendimento</h1>
 <?php mostrarErros($erros) ?>
@@ -78,5 +78,4 @@ tabelaDeValores(['Data', 'Guardado', 'Rendimento', 'Total'],
 <p class="nota">Considera juros compostos por dia corrido, com a mesma taxa até o fim. O primeiro depósito mensal é daqui a um mês e o último, no fim do prazo. Não desconta imposto nem inflação.</p>
 </section>
 <?php endif ?>
-<p><a href="bancos.php">Voltar para bancos</a></p>
 <?php rodape();

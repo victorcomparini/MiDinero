@@ -15,7 +15,7 @@ if (recebeuPost()) {
     if ($atual && $acao === 'excluir') {
         executar('DELETE FROM dashboards WHERE id = ? AND usuario_id = ?', [$id, $uid]);
         avisar($atual['nome'] . ' excluído.');
-        redirecionar('index.php');
+        redirecionar('dashboards.php');
     }
     if ($atual && in_array($acao, ['subir', 'descer'], true)) {
         moverBloco($uid, $id, idDe($_POST, 'bloco'), $acao === 'subir' ? -1 : 1);
@@ -41,7 +41,7 @@ if (recebeuPost()) {
     }
 }
 
-cabecalho($atual ? 'Editar dashboard' : 'Criar dashboard', $usuario, 'index.php');
+cabecalho($atual ? 'Editar dashboard' : 'Criar dashboard', $usuario, 'dashboards.php');
 ?>
 <h1><?= $atual ? 'Editar ' . e($atual['nome']) : 'Criar dashboard' ?></h1>
 <?php mostrarErros($erros) ?>
@@ -84,6 +84,6 @@ cabecalho($atual ? 'Editar dashboard' : 'Criar dashboard', $usuario, 'index.php'
 </form>
 <p><a href="dashboard.php?id=<?= $id ?>">Voltar para o dashboard</a></p>
 <?php else: ?>
-<p><a href="index.php">Voltar para o início</a></p>
+<p><a href="dashboards.php">Voltar para dashboards</a></p>
 <?php endif ?>
 <?php rodape();

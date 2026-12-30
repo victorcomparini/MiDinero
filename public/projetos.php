@@ -6,7 +6,7 @@ $uid = (int) $usuario['id'];
 $abertos = projetosDe($uid);
 $comprados = projetosDe($uid, true);
 
-cabecalho('Projetos de compra', $usuario, 'index.php');
+cabecalho('Projetos de compra', $usuario, 'projetos.php');
 ?>
 <div class="titulo-acao">
     <h1>Projetos de compra</h1>
@@ -23,5 +23,4 @@ cabecalho('Projetos de compra', $usuario, 'index.php');
 <?php listaDeProjetos($comprados) ?>
 </section>
 <?php endif ?>
-<p><a href="index.php">Voltar para o início</a></p>
 <?php rodape();

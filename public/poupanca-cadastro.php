@@ -12,7 +12,7 @@ if (recebeuPost()) {
     if ($atual && campo('acao') === 'excluir') {
         if (excluirPoupanca($uid, $atual)) {
             avisar($atual['nome'] . ' excluída.');
-            redirecionar('bancos.php');
+            redirecionar('poupancas.php');
         }
         avisar($atual['nome'] . ' ainda tem ' . dinheiro($atual['saldo']) . '. Resgate o saldo antes de excluir.', 'erro');
         redirecionar('poupanca-cadastro.php?id=' . $id);
@@ -60,7 +60,7 @@ if (recebeuPost()) {
 }
 $v = fn (string $campo, string $padrao): string => isset($_POST[$campo]) ? campo($campo) : $padrao;
 
-cabecalho($atual ? 'Editar poupança' : 'Cadastrar poupança', $usuario, 'bancos.php');
+cabecalho($atual ? 'Editar poupança' : 'Cadastrar poupança', $usuario, 'poupancas.php');
 ?>
 <h1><?= $atual ? 'Editar ' . e($atual['nome']) : 'Cadastrar poupança' ?></h1>
 <?php mostrarErros($erros) ?>
@@ -94,6 +94,6 @@ cabecalho($atual ? 'Editar poupança' : 'Cadastrar poupança', $usuario, 'bancos
 </form>
 <p><a href="poupanca.php?id=<?= $id ?>">Voltar para a poupança</a></p>
 <?php else: ?>
-<p><a href="bancos.php">Voltar para bancos</a></p>
+<p><a href="poupancas.php">Voltar para poupanças</a></p>
 <?php endif ?>
 <?php rodape();

@@ -51,7 +51,7 @@ if (recebeuPost()) {
 }
 $v = fn (string $campo, string $padrao): string => isset($_POST[$campo]) ? campo($campo) : $padrao;
 $titulo = $atual ? 'Editar ' . ['deposito' => 'depósito', 'resgate' => 'resgate', 'acerto' => 'acerto', 'inicial' => 'saldo inicial'][$tipo] : TIPOS_MOVIMENTO[$tipo];
-cabecalho($titulo, $usuario, 'bancos.php');
+cabecalho($titulo, $usuario, 'poupancas.php');
 ?>
 <h1><?= $titulo ?></h1>
 <p><?= e($p['nome']) ?> tem <?= dinheiro($p['saldo']) ?> hoje.</p>

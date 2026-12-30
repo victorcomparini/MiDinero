@@ -13,7 +13,7 @@ foreach ($mostrar as $i) {
     $comodos[$i['comodo'] !== '' ? $i['comodo'] : 'Sem cômodo'][] = $i;
 }
 
-cabecalho('Inventário', $usuario, 'index.php');
+cabecalho('Inventário', $usuario, 'inventario.php');
 ?>
 <div class="titulo-acao">
     <h1>Inventário</h1>
@@ -47,5 +47,4 @@ cabecalho('Inventário', $usuario, 'index.php');
 </section>
 <?php endforeach ?>
 <?php endif ?>
-<p><a href="index.php">Voltar para o início</a></p>
 <?php rodape();

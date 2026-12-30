@@ -8,7 +8,7 @@ $d = buscarDashboard($uid, idDe($_GET, 'id')) ?? naoEncontrado();
 $id = (int) $d['id'];
 $blocos = blocosDe($uid, $id);
 
-cabecalho($d['nome'], $usuario, 'index.php');
+cabecalho($d['nome'], $usuario, 'dashboards.php');
 abasDeDashboards($uid, $id);
 ?>
 <div class="titulo-acao">
