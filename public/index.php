@@ -4,6 +4,7 @@ require __DIR__ . '/../src/inicio.php';
 $usuario = exigirLogin();
 $uid = (int) $usuario['id'];
 gerarCobrancas($uid);
+gerarEntradas($uid);
 
 $bancos = bancosComSaldo($uid);
 $semana = contasDaSemana($uid);

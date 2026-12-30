@@ -32,6 +32,8 @@ Once a week, a summary lists everything due in the following 7 days.
 - Sign-up with email confirmation, login and password recovery
 - Bills that repeat monthly, every X months or yearly, forever or for a set time, with fixed or variable amounts and individual reminders
 - Expenses and income, with an expense logged in seconds by typing just the amount and category
+- Future and monthly recurring income, added to the balance only when the day comes
+- Bills for the next 24 months
 - Credit cards: each purchase goes to the right statement based on the closing day, in up to 48 installments
 - Card statements with their own email reminders, deducted from the bank balance only when paid
 - Savings with daily compound interest, showing how much you put in and how much it earned

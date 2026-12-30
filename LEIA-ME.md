@@ -30,6 +30,8 @@ Uma vez por semana, um resumo lista tudo o que vence nos 7 dias seguintes.
 - Cadastro com confirmação de e-mail, login e recuperação de senha
 - Contas que se repetem todo mês, a cada X meses ou todo ano, sem fim ou por um tempo, com valor fixo ou variável e lembrete individual
 - Despesas e entradas, com lançamento rápido só com valor e categoria
+- Entradas futuras e entradas que se repetem todo mês, que só contam no saldo quando chega o dia
+- Contas dos próximos 24 meses
 - Cartões de crédito: cada compra entra na fatura certa conforme o dia do fechamento, em até 48 parcelas
 - Faturas com lembrete próprio por e-mail, que só saem do saldo quando pagas
 - Poupanças com juros compostos por dia, mostrando quanto você guardou e quanto rendeu

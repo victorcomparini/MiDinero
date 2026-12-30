@@ -3,11 +3,19 @@ require __DIR__ . '/../src/inicio.php';
 
 $usuario = exigirLogin();
 $uid = (int) $usuario['id'];
-gerarCobrancas($uid);
-
 $pedido = is_string($_GET['mes'] ?? null) ? lerData($_GET['mes'] . '-01') : null;
-$limite = mesAtual()->modify('+1 month');
+$limite = limiteFuturo();
 $mes = $pedido && $pedido <= $limite ? $pedido : mesAtual();
+gerarCobrancas($uid, $mes);
+
+$escolhas = [$mes->format('Y-m') => ''];
+for ($m = mesAtual()->modify('-12 months'); $m <= $limite; $m = $m->modify('+1 month')) {
+    $escolhas[$m->format('Y-m')] = '';
+}
+ksort($escolhas);
+foreach ($escolhas as $chave => $_) {
+    $escolhas[$chave] = primeiraMaiuscula(mesPorExtenso(new DateTimeImmutable($chave . '-01')));
+}
 
 $grupos = ['atrasada' => [], 'aberta' => [], 'paga' => []];
 $falta = 0.0;
@@ -25,7 +33,10 @@ cabecalho(primeiraMaiuscula(mesPorExtenso($mes)), $usuario, 'contas-do-mes.php')
 <p class="atalhos"><a href="contas.php">Cadastrar ou editar contas</a></p>
 <nav class="meses" aria-label="Trocar de mês">
     <a href="?mes=<?= $mes->modify('-1 month')->format('Y-m') ?>"><?= primeiraMaiuscula(MESES[(int) $mes->modify('-1 month')->format('n')]) ?></a>
-    <span aria-current="date"><?= primeiraMaiuscula(mesPorExtenso($mes)) ?></span>
+    <form method="get" data-ao-escolher>
+        <select name="mes" aria-label="Mês"><?= opcoes($escolhas, $mes->format('Y-m')) ?></select>
+        <noscript><button class="link">Ver</button></noscript>
+    </form>
     <?php if ($mes < $limite): ?>
     <a href="?mes=<?= $mes->modify('+1 month')->format('Y-m') ?>"><?= primeiraMaiuscula(MESES[(int) $mes->modify('+1 month')->format('n')]) ?></a>
     <?php else: ?><span></span><?php endif ?>

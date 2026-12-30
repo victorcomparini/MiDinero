@@ -113,6 +113,7 @@ function mesesDoPeriodo(string $periodo): array
 function somasDoPeriodo(int $usuarioId, string $tabela, array $categorias, DateTimeImmutable $de, int $meses): array
 {
     $ate = $de->modify('+' . ($meses - 1) . ' months')->modify('last day of this month');
+    $ate = min($ate, hoje()); // Entrada futura ainda não é ganho.
     $sql = "SELECT DATE_FORMAT(x.data, '%Y-%m') AS mes, k.id, k.nome, SUM(x.valor) AS total FROM $tabela x JOIN categorias k ON k.id = x.categoria_id
         WHERE x.usuario_id = ? AND x.data BETWEEN ? AND ?";
     $valores = [$usuarioId, $de->format('Y-m-d'), $ate->format('Y-m-d')];

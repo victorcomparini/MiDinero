@@ -51,6 +51,8 @@ small { color: var(--apagado); font-size: .875rem; font-weight: 400; }
 /* Meses */
 .meses { display: grid; grid-template-columns: 1fr auto 1fr; gap: 1rem; margin-bottom: 1.5rem; }
 .meses > :last-child { text-align: right; }
+.meses select { min-height: 2.6rem; padding: .3rem .5rem; font: 600 1rem var(--texto); color: var(--tinta); background: var(--papel); border: 1px solid var(--apagado); border-radius: 3px; }
+.meses:has(select) { align-items: center; }
 .meses span { font-weight: 600; }
 
 /* Boletos */

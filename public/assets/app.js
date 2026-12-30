@@ -207,3 +207,15 @@ if (formConta) {
 document.addEventListener('wheel', () => {
     if (document.activeElement.type === 'number') document.activeElement.blur();
 }, { passive: true });
+
+// Caixa de marcar que mostra ou esconde outro campo.
+document.querySelectorAll('[data-mostra]').forEach((caixa) => {
+    const mostrar = () => { document.getElementById(caixa.dataset.mostra).hidden = !caixa.checked; };
+    caixa.addEventListener('change', mostrar);
+    mostrar();
+});
+
+// Escolher o mês já abre a página dele.
+document.querySelectorAll('[data-ao-escolher]').forEach((form) => {
+    form.addEventListener('change', () => form.submit());
+});

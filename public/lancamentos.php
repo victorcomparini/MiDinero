@@ -6,6 +6,7 @@ const TIPOS_FILTRO = TIPOS_LANCAMENTO + ['fatura' => 'Pagamento de fatura', 'pou
 
 $usuario = exigirLogin();
 $uid = (int) $usuario['id'];
+gerarEntradas($uid);
 $bancos = array_column(bancosComSaldo($uid), 'nome', 'id');
 $meios = meiosDePagamento($uid);
 $categorias = [];
@@ -57,7 +58,7 @@ cabecalho('Lançamentos', $usuario, 'lancamentos.php');
 <nav class="meses" aria-label="Trocar de mês">
     <a href="<?= e($outroMes('previous')) ?>"><?= primeiraMaiuscula(MESES[(int) $de->modify('-1 month')->format('n')]) ?></a>
     <span aria-current="date"><?= primeiraMaiuscula(mesPorExtenso($de)) ?></span>
-    <?php if ($de < mesAtual()): ?><a href="<?= e($outroMes('next')) ?>"><?= primeiraMaiuscula(MESES[(int) $de->modify('+1 month')->format('n')]) ?></a><?php else: ?><span></span><?php endif ?>
+    <?php if ($de < limiteFuturo()): ?><a href="<?= e($outroMes('next')) ?>"><?= primeiraMaiuscula(MESES[(int) $de->modify('+1 month')->format('n')]) ?></a><?php else: ?><span></span><?php endif ?>
 </nav>
 <?php else: ?>
 <p>De <?= $de->format('d/m/Y') ?> a <?= $ate->format('d/m/Y') ?>.</p>
@@ -82,16 +83,19 @@ cabecalho('Lançamentos', $usuario, 'lancamentos.php');
 <p><?= $filtrado ? 'Nenhum lançamento com esse filtro.' : 'Nenhum lançamento neste período.' ?></p>
 <?php else: ?>
 <dl class="dados">
+    <?php if ($resumo['vai_entrar'] > 0): ?><div><dt>Vai entrar</dt><dd><?= dinheiro($resumo['vai_entrar']) ?></dd></div><?php endif ?>
+    <?php if ($de <= hoje()): ?>
     <div><dt>Entrou</dt><dd><?= dinheiro($resumo['entrou']) ?></dd></div>
     <div><dt>Saiu</dt><dd><?= dinheiro($resumo['saiu']) ?></dd></div>
     <div><dt>Diferença</dt><dd><?= dinheiro($resumo['entrou'] - $resumo['saiu']) ?></dd></div>
+    <?php endif ?>
 </dl>
 <?php $dia = null; foreach ($linhas as $l):
     if ($l['data'] !== $dia):
         echo $dia ? '</ul>' : '';
         $dia = $l['data'];
         $d = new DateTimeImmutable($dia); ?>
-<h2 class="dia-lista"><?= primeiraMaiuscula(DIAS_SEMANA[(int) $d->format('w')]) ?>, <?= $d->format('d/m') ?></h2>
+<h2 class="dia-lista"><?= primeiraMaiuscula(DIAS_SEMANA[(int) $d->format('w')]) ?>, <?= $d->format('d/m') ?><?= $d > hoje() ? ', ainda não entrou' : '' ?></h2>
 <ul class="lista">
     <?php endif;
     if ($l['tipo'] === 'transferencia') {
@@ -102,7 +106,7 @@ cabecalho('Lançamentos', $usuario, 'lancamentos.php');
         $detalhe = ($l['destino'] === 'deposito' ? 'Saiu de ' : 'Entrou em ') . $l['banco'];
     } else {
         $forma = (FORMAS[$l['forma'] ?? ''] ?? '') . ($l['parcelas'] > 1 ? ' em ' . $l['parcelas'] . ' vezes' : '');
-        $detalhe = implode(', ', array_filter([$l['categoria'], $l['banco'], $forma]));
+        $detalhe = implode(', ', array_filter([$l['categoria'], $l['banco'], $forma, $l['destino'] === 'mensal' ? 'todo mês' : '']));
     }
     $link = in_array($l['tipo'], ['fatura', 'poupanca'], true) ? $l['tipo'] . '.php?id=' . $l['id']
         : ($l['cobranca_id'] ? 'cobranca.php?id=' . $l['cobranca_id'] : 'lancamento.php?tipo=' . $l['tipo'] . '&id=' . $l['id']); ?>
