@@ -12,22 +12,73 @@ function mesAtual(): DateTimeImmutable
     return hoje()->modify('first day of this month');
 }
 
-/** Cria as cobranças que faltam até o mês que vem, uma por conta e por mês. */
+const DIAS_DE_AVISO = 5; // Sugestão para contas e cartões novos.
+const INTERVALOS = [1 => 'Todo mês', 2 => 'A cada 2 meses', 3 => 'A cada 3 meses', 6 => 'A cada 6 meses', 12 => 'Todo ano'];
+const MAX_INTERVALO = 60;
+const MAX_VEZES = 420;
+
+function nomeDoIntervalo(int $meses): string
+{
+    return INTERVALOS[$meses] ?? ($meses % 12 === 0 ? 'A cada ' . $meses / 12 . ' anos' : "A cada $meses meses");
+}
+
+/** Posição do mês na repetição da conta: 0 é a primeira cobrança. Null se não há cobrança nesse mês. */
+function posicaoNaRepeticao(array $conta, DateTimeImmutable $mes): ?int
+{
+    $inicio = new DateTimeImmutable($conta['primeiro_mes']);
+    $meses = ((int) $mes->format('Y') - (int) $inicio->format('Y')) * 12 + (int) $mes->format('n') - (int) $inicio->format('n');
+    $posicao = intdiv($meses, (int) $conta['intervalo_meses']);
+    $temCobranca = $meses >= 0 && $meses % (int) $conta['intervalo_meses'] === 0 && ($conta['vezes'] === null || $posicao < (int) $conta['vezes']);
+    return $temCobranca ? $posicao : null;
+}
+
+/** Mês da última cobrança, ou null se a conta não tem data para acabar. */
+function ultimoMesDaConta(array $conta): ?DateTimeImmutable
+{
+    return $conta['vezes'] === null ? null
+        : (new DateTimeImmutable($conta['primeiro_mes']))->modify('+' . ((int) $conta['vezes'] - 1) * (int) $conta['intervalo_meses'] . ' months');
+}
+
+/** Primeiro mês com cobrança ainda não paga, deste mês em diante. Null se a conta já terminou. */
+function proximoMesDaConta(array $conta, array $mesesPagos): ?DateTimeImmutable
+{
+    $fim = ultimoMesDaConta($conta);
+    $mes = max(mesAtual(), new DateTimeImmutable($conta['primeiro_mes']));
+    while (!$fim || $mes <= $fim) {
+        if (posicaoNaRepeticao($conta, $mes) !== null && !in_array($mes->format('Y-m-d'), $mesesPagos, true)) {
+            return $mes;
+        }
+        $mes = $mes->modify('+1 month');
+    }
+    return null;
+}
+
+/** Meses já pagos de cada conta, deste mês em diante: [conta => ['2027-01-01', ...]] */
+function mesesPagos(int $usuarioId): array
+{
+    $pagos = [];
+    foreach (buscarTodos('SELECT conta_mensal_id, competencia FROM cobrancas WHERE usuario_id = ? AND pago_em IS NOT NULL AND competencia >= ?',
+        [$usuarioId, mesAtual()->format('Y-m-d')]) as $c) {
+        $pagos[(int) $c['conta_mensal_id']][] = $c['competencia'];
+    }
+    return $pagos;
+}
+
+/** Cria as cobranças que faltam até o mês que vem, conforme a repetição de cada conta. */
 function gerarCobrancas(int $usuarioId): void
 {
     $ate = mesAtual()->modify('+1 month');
-    $contas = buscarTodos(
-        'SELECT m.id, m.valor, m.dia_vencimento, m.primeiro_mes, MAX(c.competencia) AS ultima
-         FROM contas_mensais m LEFT JOIN cobrancas c ON c.conta_mensal_id = m.id
-         WHERE m.usuario_id = ? AND m.excluida_em IS NULL
-         GROUP BY m.id, m.valor, m.dia_vencimento, m.primeiro_mes',
-        [$usuarioId]
-    );
-    foreach ($contas as $conta) {
-        $mes = $conta['ultima']
-            ? (new DateTimeImmutable($conta['ultima']))->modify('+1 month')
-            : new DateTimeImmutable($conta['primeiro_mes']);
-        for (; $mes <= $ate; $mes = $mes->modify('+1 month')) {
+    $existem = [];
+    foreach (buscarTodos('SELECT conta_mensal_id, competencia FROM cobrancas WHERE usuario_id = ?', [$usuarioId]) as $c) {
+        $existem[$c['conta_mensal_id'] . ':' . $c['competencia']] = true;
+    }
+    foreach (buscarTodos('SELECT * FROM contas_mensais WHERE usuario_id = ? AND excluida_em IS NULL', [$usuarioId]) as $conta) {
+        $fim = ultimoMesDaConta($conta);
+        $limite = $fim ? min($fim, $ate) : $ate;
+        for ($mes = new DateTimeImmutable($conta['primeiro_mes']); $mes <= $limite; $mes = $mes->modify('+' . (int) $conta['intervalo_meses'] . ' months')) {
+            if (isset($existem[$conta['id'] . ':' . $mes->format('Y-m-d')])) {
+                continue;
+            }
             executar(
                 'INSERT INTO cobrancas (usuario_id, conta_mensal_id, competencia, vencimento, valor)
                  VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE id = id',
@@ -43,27 +94,27 @@ function buscarContaMensal(int $usuarioId, int $id): ?array
     return buscarUm('SELECT * FROM contas_mensais WHERE id = ? AND usuario_id = ? AND excluida_em IS NULL', [$id, $usuarioId]);
 }
 
-function salvarContaMensal(int $usuarioId, int $id, array $d): void
+function salvarContaMensal(int $usuarioId, int $id, array $d): int
 {
-    transacao(function () use ($usuarioId, $id, $d): void {
-        $valores = [$d['categoria_id'], $d['nome'], $d['genero'], $d['valor'], $d['valor_variavel'],
-            $d['dia_vencimento'], $d['lembrete_ativo'], $d['dias_antecedencia']];
+    return transacao(function () use ($usuarioId, $id, $d): int {
         if ($id === 0) {
-            executar('INSERT INTO contas_mensais (categoria_id, nome, genero, valor, valor_variavel, dia_vencimento,
-                      lembrete_ativo, dias_antecedencia, usuario_id, primeiro_mes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-                array_merge($valores, [$usuarioId, $d['primeiro_mes']]));
-            return;
+            return gravarLinha('contas_mensais', $usuarioId, 0, $d);
         }
-        executar('UPDATE contas_mensais SET categoria_id = ?, nome = ?, genero = ?, valor = ?, valor_variavel = ?,
-                  dia_vencimento = ?, lembrete_ativo = ?, dias_antecedencia = ? WHERE id = ? AND usuario_id = ?',
-            array_merge($valores, [$id, $usuarioId]));
+        gravarLinha('contas_mensais', $usuarioId, $id, $d);
         // Atualiza o que está em aberto a partir deste mês. Pagas e atrasadas de meses anteriores não mudam.
+        $conta = buscarContaMensal($usuarioId, $id);
         $abertas = buscarTodos('SELECT id, competencia FROM cobrancas WHERE conta_mensal_id = ? AND usuario_id = ?
                                 AND pago_em IS NULL AND competencia >= ?', [$id, $usuarioId, mesAtual()->format('Y-m-d')]);
         foreach ($abertas as $c) {
-            $vencimento = vencimentoNoMes(new DateTimeImmutable($c['competencia']), $d['dia_vencimento']);
-            executar('UPDATE cobrancas SET valor = ?, vencimento = ? WHERE id = ?', [$d['valor'], $vencimento->format('Y-m-d'), $c['id']]);
+            $mes = new DateTimeImmutable($c['competencia']);
+            if (posicaoNaRepeticao($conta, $mes) === null) {
+                executar('DELETE FROM cobrancas WHERE id = ?', [$c['id']]);
+                continue;
+            }
+            executar('UPDATE cobrancas SET valor = ?, vencimento = ? WHERE id = ?',
+                [$conta['valor'], vencimentoNoMes($mes, (int) $conta['dia_vencimento'])->format('Y-m-d'), $c['id']]);
         }
+        return $id;
     });
 }
 
@@ -82,7 +133,7 @@ function excluirContaMensal(int $usuarioId, int $id): void
     });
 }
 
-const SQL_COBRANCA = 'SELECT c.*, m.nome, m.genero, m.valor_variavel, m.lembrete_ativo, m.dias_antecedencia,
+const SQL_COBRANCA = 'SELECT c.*, m.nome, m.valor_variavel, m.lembrete_ativo, m.dias_antecedencia,
         m.categoria_id, k.nome AS categoria, k.cor, d.valor AS valor_pago, COALESCE(b.nome, t.nome) AS banco_pago
     FROM cobrancas c
     JOIN contas_mensais m ON m.id = c.conta_mensal_id

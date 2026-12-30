@@ -21,7 +21,7 @@ if (recebeuPost()) {
         'dia_fechamento' => idDe($_POST, 'dia_fechamento'),
         'dia_vencimento' => idDe($_POST, 'dia_vencimento'),
         'lembrete_ativo' => isset($_POST['lembrete_ativo']) ? 1 : 0,
-        'dias_antecedencia' => campo('dias_antecedencia') === '' ? 3 : idDe($_POST, 'dias_antecedencia'),
+        'dias_antecedencia' => lerDiasDeAviso(),
     ];
     if (!tamanhoEntre($v['nome'], 1, 60)) {
         $erros[] = 'Informe o nome do cartão, com até 60 letras.';
@@ -31,8 +31,8 @@ if (recebeuPost()) {
             $erros[] = "O dia do $nome vai de 1 a 31.";
         }
     }
-    if ($v['dias_antecedencia'] > 30) {
-        $erros[] = 'O lembrete pode começar no máximo 30 dias antes.';
+    if ($v['dias_antecedencia'] === null) {
+        $erros[] = 'Os dias de aviso vão de 0 a 30.';
     }
     foreach (cartoesDe($uid) as $outro) {
         if ((int) $outro['id'] !== $id && mb_strtolower($outro['nome']) === mb_strtolower($v['nome'])) {
@@ -45,7 +45,7 @@ if (recebeuPost()) {
         redirecionar('cartoes.php');
     }
 } else {
-    $v = $cartao ?? ['nome' => '', 'dia_fechamento' => '', 'dia_vencimento' => '', 'lembrete_ativo' => 1, 'dias_antecedencia' => 3];
+    $v = $cartao ?? ['nome' => '', 'dia_fechamento' => '', 'dia_vencimento' => '', 'lembrete_ativo' => 1, 'dias_antecedencia' => DIAS_DE_AVISO];
 }
 
 cabecalho($cartao ? 'Editar cartão' : 'Cadastrar cartão', $usuario, 'cartoes.php');
@@ -66,7 +66,7 @@ cabecalho($cartao ? 'Editar cartão' : 'Cadastrar cartão', $usuario, 'cartoes.p
         <legend>Lembrete por e-mail</legend>
         <label class="marcar"><input type="checkbox" name="lembrete_ativo"<?= $v['lembrete_ativo'] ? ' checked' : '' ?>>
             <span>Avisar da fatura até eu pagar</span></label>
-        <label>Começar quantos dias antes <input type="number" name="dias_antecedencia" min="0" max="30" value="<?= e($v['dias_antecedencia']) ?>"></label>
+        <?php campoDiasDeAviso($v['dias_antecedencia'] ?? campo('dias_antecedencia')) ?>
     </fieldset>
     <button class="botao"><?= $cartao ? 'Salvar cartão' : 'Cadastrar cartão' ?></button>
 </form>

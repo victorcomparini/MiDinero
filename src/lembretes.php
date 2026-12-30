@@ -4,17 +4,21 @@ declare(strict_types=1);
 
 const MAX_TENTATIVAS_ENVIO = 5;
 
-function tituloDoLembrete(string $nome, string $genero, int $dias): string
+function tituloDoLembrete(string $nome, int $dias): string
 {
-    $feminino = $genero === 'f';
+    $conta = "Sua conta referente ao: $nome";
     if ($dias > 0) {
-        return 'Você tem ' . plural($dias, 'dia', 'dias') . ' para o vencimento ' . ($feminino ? 'da ' : 'do ') . $nome;
+        return "$conta vence em " . plural($dias, 'dia', 'dias');
     }
-    $inicio = ($feminino ? 'Sua ' : 'Seu ') . $nome;
-    if ($dias === 0) {
-        return "$inicio vence hoje";
+    return $dias === 0 ? "$conta vence hoje" : "$conta está atrasada em " . plural(-$dias, 'dia', 'dias');
+}
+
+function tituloDaFatura(string $nome, int $dias): string
+{
+    if ($dias > 0) {
+        return 'Você tem ' . plural($dias, 'dia', 'dias') . " para o vencimento da $nome";
     }
-    return "$inicio está " . ($feminino ? 'atrasada' : 'atrasado') . ' em ' . plural(-$dias, 'dia', 'dias');
+    return $dias === 0 ? "Sua $nome vence hoje" : "Sua $nome está atrasada em " . plural(-$dias, 'dia', 'dias');
 }
 
 /** Último horário de resumo que já passou, segundo o dia e a hora escolhidos. */
@@ -70,11 +74,11 @@ function processarLembretes(array $usuario): array
             if ($dias > (int) $c['dias_antecedencia']) {
                 continue;
             }
-            $assunto = tituloDoLembrete($c['nome'], $c['genero'], $dias);
+            $assunto = tituloDoLembrete($c['nome'], $dias);
             $situacao = enviarUmaVez($usuario, 'lembrete:' . $c['id'] . ':' . hoje()->format('Y-m-d'), $assunto,
                 function () use ($usuario, $c, $assunto): void {
                     enviarEmail($usuario['email'], $usuario['nome'], $assunto,
-                        ['Quando pagar, marque a conta como paga. Os avisos deste mês param na hora.'],
+                        ['Quando pagar, marque a conta como paga. Os avisos param na hora.'],
                         'Marcar como paga', config('url_base') . '/cobranca.php?id=' . $c['id'],
                         [['Vencimento', dataBr($c['vencimento'])], [$c['valor_variavel'] ? 'Valor estimado' : 'Valor', dinheiro($c['valor'])]]);
                 });
@@ -88,7 +92,7 @@ function processarLembretes(array $usuario): array
             if (!$f['lembrete_ativo'] || $dias > (int) $f['dias_antecedencia'] || !faturaFechou($f)) {
                 continue;
             }
-            $assunto = tituloDoLembrete(nomeDaFatura($f), 'f', $dias);
+            $assunto = tituloDaFatura(nomeDaFatura($f), $dias);
             $situacao = enviarUmaVez($usuario, 'fatura:' . $f['id'] . ':' . hoje()->format('Y-m-d'), $assunto,
                 function () use ($usuario, $f, $assunto): void {
                     enviarEmail($usuario['email'], $usuario['nome'], $assunto,

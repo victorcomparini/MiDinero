@@ -22,7 +22,7 @@ $temConta = buscarUm('SELECT 1 FROM contas_mensais WHERE usuario_id = ? AND excl
 
 cabecalho(primeiraMaiuscula(mesPorExtenso($mes)), $usuario, 'contas-do-mes.php');
 ?>
-<p class="atalhos"><a href="contas.php">Cadastrar ou editar contas mensais</a></p>
+<p class="atalhos"><a href="contas.php">Cadastrar ou editar contas</a></p>
 <nav class="meses" aria-label="Trocar de mês">
     <a href="?mes=<?= $mes->modify('-1 month')->format('Y-m') ?>"><?= primeiraMaiuscula(MESES[(int) $mes->modify('-1 month')->format('n')]) ?></a>
     <span aria-current="date"><?= primeiraMaiuscula(mesPorExtenso($mes)) ?></span>
@@ -38,9 +38,9 @@ cabecalho(primeiraMaiuscula(mesPorExtenso($mes)), $usuario, 'contas-do-mes.php')
 <?php elseif ($temConta): ?>
 <h1>Nenhuma conta neste mês</h1>
 <?php else: ?>
-<h1>Cadastre sua primeira conta mensal</h1>
-<p>Aluguel, internet, luz: tudo o que vence todo mês. O MiDinero avisa por e-mail até você marcar como paga.</p>
-<p><a class="botao" href="conta.php">Cadastrar conta mensal</a></p>
+<h1>Cadastre sua primeira conta</h1>
+<p>Aluguel, internet, luz: tudo o que você paga de tempos em tempos. O MiDinero avisa por e-mail até você marcar como paga.</p>
+<p><a class="botao" href="conta.php">Cadastrar conta</a></p>
 <?php endif ?>
 
 <?php foreach (['atrasada' => 'Atrasadas', 'aberta' => 'A vencer', 'paga' => 'Pagas'] as $grupo => $nomeGrupo): ?>

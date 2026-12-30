@@ -238,6 +238,9 @@ th:first-child { padding-left: 0; text-align: left; }
 .marcar small { display: block; }
 fieldset { display: grid; gap: 1.1rem; margin: 0; padding: 1.1rem 0 0; border: 0; border-top: 2px dashed var(--linha); min-width: 0; }
 legend { float: left; width: 100%; padding: 0; font: 700 1.3rem/1.2 var(--condensada); }
+.formulario .na-frase { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
+.formulario .na-frase input { width: 4rem; text-align: center; }
+.na-frase small { flex-basis: 100%; }
 .previa { margin-top: 1rem; padding: .8rem 1rem; background: var(--papel); overflow-wrap: anywhere; }
 .previa p { margin: 0 0 .3rem; color: var(--apagado); font-size: .925rem; }
 .previa ul { margin: 0; padding-left: 1.1rem; }
