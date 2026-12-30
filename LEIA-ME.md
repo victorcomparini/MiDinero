@@ -10,10 +10,10 @@ Sistema web de finanças pessoais que não deixa você esquecer de pagar uma con
 
 ## Como funciona
 
-1. Você cadastra uma conta mensal, como o aluguel, e escolhe quantos dias antes quer ser avisado.
-2. Todo dia chega um e-mail só daquela conta, com o aviso no título: "Você tem 3 dias para o vencimento do aluguel".
-3. Se passar do dia, a cobrança continua: "Seu aluguel está atrasado em 2 dias".
-4. Você marca como paga e os avisos param até o mês seguinte.
+1. Você cadastra uma conta, como o aluguel, diz de quanto em quanto tempo ela se repete e quantos dias antes quer ser avisado.
+2. Todo dia chega um e-mail só daquela conta, com o aviso no título: "Sua conta referente ao: aluguel vence em 3 dias".
+3. Se passar do dia, a cobrança continua: "Sua conta referente ao: aluguel está atrasada em 2 dias".
+4. Você marca como paga e os avisos param até a próxima cobrança.
 
 Uma vez por semana, um resumo lista tudo o que vence nos 7 dias seguintes.
 
@@ -28,7 +28,7 @@ Uma vez por semana, um resumo lista tudo o que vence nos 7 dias seguintes.
 ## O que já faz
 
 - Cadastro com confirmação de e-mail, login e recuperação de senha
-- Contas mensais de valor fixo ou variável, com lembrete individual
+- Contas que se repetem todo mês, a cada X meses ou todo ano, sem fim ou por um tempo, com valor fixo ou variável e lembrete individual
 - Despesas e entradas, com lançamento rápido só com valor e categoria
 - Cartões de crédito: cada compra entra na fatura certa conforme o dia do fechamento, em até 48 parcelas
 - Faturas com lembrete próprio por e-mail, que só saem do saldo quando pagas
