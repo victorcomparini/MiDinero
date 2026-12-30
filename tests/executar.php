@@ -150,6 +150,52 @@ conferir('mudar a repetição não apaga o que foi pago', ['2026-12-31'], $datas
 excluirUsuario($rui);
 agora($relogio);
 
+// Entradas futuras e que se repetem
+$relogio = agora();
+agora(new DateTimeImmutable('2027-01-10 09:00'));
+$lia = (int) criarUsuario('Lia', 'lia@example.com', 'senha-de-teste');
+executar("INSERT INTO contas_bancarias (usuario_id, nome, saldo_inicial) VALUES (?, 'Corrente', 100)", [$lia]);
+$bancoLia = ultimoId();
+$salario = ['valor' => '3000.00', 'data' => '2027-01-31', 'categoria_id' => (int) categoriasDe($lia, 'entrada')[0]['id'], 'conta_bancaria_id' => $bancoLia, 'origem' => 'Empresa', 'motivo' => ''];
+$saldoLia = fn (): float => (float) bancosComSaldo($lia)[0]['saldo'];
+$datasLia = fn (): array => array_column(buscarTodos('SELECT data FROM entradas WHERE usuario_id = ? ORDER BY data', [$lia]), 'data');
+$filtroLia = fn (string $de, string $ate): array => resumirLancamentos($lia, ['de' => $de, 'ate' => $ate, 'tipo' => '', 'categoria' => '', 'banco' => '', 'cartao' => '', 'forma' => '']);
+$primeira = salvarLancamento($lia, 'entrada', 0, $salario);
+conferir('entrada futura não conta no saldo', 100.0, $saldoLia());
+conferir('e aparece como "vai entrar"', [0.0, 3000.0], [(float) $filtroLia('2027-01-01', '2027-01-31')['entrou'], (float) $filtroLia('2027-01-01', '2027-01-31')['vai_entrar']]);
+conferir('nem no gráfico por mês', 0.0, (float) array_sum(array_column(movimentoPorMes($lia, 6), 'entrou')));
+repetirEntrada($lia, $primeira, null);
+gerarEntradas($lia);
+conferir('todo mês, até 24 meses à frente, sem repetir', [25, '2027-02-28', '2029-01-31'], [count($datasLia()), $datasLia()[1], $datasLia()[24]]);
+agora(new DateTimeImmutable('2027-02-28 09:00'));
+conferir('no dia, passa a contar no saldo', 6100.0, $saldoLia());
+gerarEntradas($lia);
+conferir('com o tempo, lança mais um mês', '2029-02-28', max($datasLia()));
+$fevereiro = buscarUm("SELECT * FROM entradas WHERE usuario_id = ? AND data = '2027-02-28'", [$lia]);
+alterarDaquiEmDiante($lia, $fevereiro, ['valor' => '3500.00', 'data' => '2027-02-28'] + $salario);
+conferir('aumento vale daqui em diante e mantém o dia 31', [6600.0, '2027-03-31'], [$saldoLia(), $datasLia()[2]]);
+alterarDaquiEmDiante($lia, $fevereiro, ['valor' => '3500.00', 'data' => '2027-02-05'] + $salario);
+conferir('mudar o dia vale daqui em diante', ['2027-01-31', '2027-02-05', '2027-03-05'], array_slice($datasLia(), 0, 3));
+excluirLancamento($lia, 'entrada', (int) buscarUm("SELECT id FROM entradas WHERE usuario_id = ? AND data = '2027-03-05'", [$lia])['id']);
+gerarEntradas($lia);
+conferir('mês excluído não volta', false, in_array('2027-03-05', $datasLia(), true));
+conferir('outro usuário não vê a repetição', null, buscarRecorrente($ana, (int) $fevereiro['recorrente_id']));
+pararDeRepetir($lia, buscarUm("SELECT * FROM entradas WHERE usuario_id = ? AND data = '2027-04-05'", [$lia]));
+gerarEntradas($lia);
+conferir('parar mantém as anteriores', ['2027-01-31', '2027-02-05'], $datasLia());
+$curso = salvarLancamento($lia, 'entrada', 0, ['data' => '2027-02-10'] + $salario);
+repetirEntrada($lia, $curso, 3);
+conferir('por 3 meses, e para', ['2027-02-10', '2027-03-10', '2027-04-10'], array_slice($datasLia(), 2));
+foreach (buscarTodos('SELECT id FROM entradas WHERE usuario_id = ?', [$lia]) as $e) {
+    excluirLancamento($lia, 'entrada', (int) $e['id']);
+}
+conferir('excluir todas acaba com a repetição', 0, count(buscarTodos('SELECT id FROM entradas_recorrentes WHERE usuario_id = ?', [$lia])));
+salvarContaMensal($lia, 0, ['categoria_id' => (int) categoriasDe($lia, 'despesa')[0]['id'], 'primeiro_mes' => '2027-02-01'] + $aluguel);
+gerarCobrancas($lia, limiteFuturo());
+conferir('contas de até 24 meses à frente', [1, '2029-02-28'], [count(cobrancasDoMes($lia, limiteFuturo())), cobrancasDoMes($lia, limiteFuturo())[0]['vencimento']]);
+excluirUsuario($lia);
+agora($relogio);
+
 // Saldo
 conferir('pagar desconta do banco', 1150.0, (float) bancosComSaldo($ana)[0]['saldo']);
 desfazerPagamento($ana, $dezembro);
