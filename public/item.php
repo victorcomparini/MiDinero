@@ -55,7 +55,7 @@ $manutencoes = manutencoesDoItem($uid, $id);
 $gasto = array_sum(array_column($manutencoes, 'custo'));
 [$estado, $garantia] = situacaoDaGarantia($item);
 
-cabecalho($item['nome'], $usuario, 'index.php');
+cabecalho($item['nome'], $usuario, 'inventario.php');
 ?>
 <h1><?= e($item['nome']) ?></h1>
 <p class="garantia-<?= $estado ?>"><?= e($garantia) ?>.<?php if ($item['garantia_aviso'] !== null && in_array($estado, ['dentro', 'perto'], true)): ?>

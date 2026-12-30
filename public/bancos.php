@@ -6,7 +6,6 @@ $uid = (int) $usuario['id'];
 $bancos = array_column(bancosComSaldo($uid), null, 'id');
 $id = idDe($_GET, 'editar');
 $atual = isset($_GET['editar']) ? ($bancos[$id] ?? naoEncontrado()) : null;
-$poupancas = poupancasDe($uid);
 $erros = [];
 
 if (recebeuPost()) {
@@ -50,7 +49,7 @@ $v = $erros ? ['nome' => campo('nome'), 'banco' => campo('banco'), 'saldo_inicia
 
 cabecalho('Bancos', $usuario, 'bancos.php');
 ?>
-<h1>Bancos e poupanças</h1>
+<h1>Bancos</h1>
 <?php if ($bancos): ?>
 <p>Saldo de todos: <b><?= dinheiro(array_sum(array_column($bancos, 'saldo'))) ?></b></p>
 <?php if (count($bancos) > 1): ?><p><a href="lancamento.php?tipo=transferencia">Transferir entre bancos</a></p><?php endif ?>
@@ -64,26 +63,6 @@ cabecalho('Bancos', $usuario, 'bancos.php');
 </ul>
 <?php else: ?>
 <p>Cadastre de onde sai o dinheiro das suas contas. Pode ser um banco ou a carteira.</p>
-<?php endif ?>
-
-<?php if (!$atual): ?>
-<section>
-<h2>Poupanças</h2>
-<?php if ($poupancas): ?>
-<p>Total guardado: <b><?= dinheiro(array_sum(array_column($poupancas, 'saldo'))) ?></b></p>
-<ul class="lista">
-<?php foreach ($poupancas as $p): ?>
-    <li><a href="poupanca.php?id=<?= (int) $p['id'] ?>">
-        <span class="lista-texto"><b><?= e($p['nome']) ?></b><span>Rendeu <?= dinheiro($p['rendeu']) ?> até hoje</span></span>
-        <span class="lista-valor"><?= dinheiro($p['saldo']) ?></span>
-    </a></li>
-<?php endforeach ?>
-</ul>
-<?php else: ?>
-<p>Acompanhe quanto você guardou e quanto já rendeu.</p>
-<?php endif ?>
-<p class="acoes"><a href="poupanca-cadastro.php">Cadastrar poupança</a> <a href="simulador.php">Simular rendimento</a></p>
-</section>
 <?php endif ?>
 
 <h2 id="formulario"><?= $atual ? 'Editar ' . e($atual['nome']) : 'Cadastrar banco' ?></h2>

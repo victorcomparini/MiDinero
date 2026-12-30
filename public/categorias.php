@@ -63,7 +63,7 @@ if (recebeuPost()) {
 }
 $v = $erros ? ['nome' => campo('nome'), 'cor' => campo('cor'), 'tipo' => campo('tipo')] : ($atual ?? ['nome' => '', 'cor' => '#0d5c63', 'tipo' => 'despesa']);
 
-cabecalho('Categorias', $usuario, 'ajustes.php');
+cabecalho('Categorias', $usuario, 'categorias.php');
 ?>
 <h1>Categorias</h1>
 <?php foreach (['despesa' => 'De despesa', 'entrada' => 'De entrada'] as $tipo => $titulo): ?>

@@ -44,7 +44,7 @@ if (recebeuPost()) {
 }
 $v = fn (string $campo): string => isset($_POST[$campo]) ? campo($campo) : (string) ($atual[$campo] ?? '');
 
-cabecalho($atual ? 'Editar loja' : 'Adicionar loja', $usuario, 'index.php');
+cabecalho($atual ? 'Editar loja' : 'Adicionar loja', $usuario, 'projetos.php');
 ?>
 <h1><?= $atual ? 'Editar ' . e($atual['loja']) : 'Adicionar loja' ?></h1>
 <?php mostrarErros($erros) ?>

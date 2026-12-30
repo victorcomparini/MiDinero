@@ -86,7 +86,7 @@ $v = function (string $campo) use ($inicial): string {
 $avisar = $_SERVER['REQUEST_METHOD'] === 'POST' ? isset($_POST['avisar']) : $inicial['garantia_aviso'] !== null;
 $comodos = array_unique(array_merge(array_filter(array_column(itensDe($uid), 'comodo')), COMODOS_SUGERIDOS));
 
-cabecalho($atual ? 'Editar item' : 'Cadastrar item', $usuario, 'index.php');
+cabecalho($atual ? 'Editar item' : 'Cadastrar item', $usuario, 'inventario.php');
 ?>
 <h1><?= $atual ? 'Editar ' . e($atual['nome']) : 'Cadastrar item' ?></h1>
 <?php mostrarErros($erros) ?>

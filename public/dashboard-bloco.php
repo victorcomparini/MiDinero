@@ -48,7 +48,7 @@ if (recebeuPost()) {
     }
 }
 
-cabecalho($atual ? 'Editar bloco' : 'Adicionar bloco', $usuario, 'index.php');
+cabecalho($atual ? 'Editar bloco' : 'Adicionar bloco', $usuario, 'dashboards.php');
 ?>
 <h1><?= $atual ? 'Editar bloco' : 'Adicionar bloco' ?></h1>
 <?php mostrarErros($erros) ?>

@@ -1,3 +1,20 @@
+// No celular, "Mais" abre as outras páginas do menu.
+const abrirMenu = document.querySelector('.menu-abrir');
+if (abrirMenu) {
+    const painel = document.getElementById('menu-mais');
+    const mudar = (aberto) => {
+        painel.classList.toggle('aberto', aberto);
+        abrirMenu.setAttribute('aria-expanded', aberto);
+    };
+    document.addEventListener('click', (evento) => {
+        if (abrirMenu.contains(evento.target)) mudar(!painel.classList.contains('aberto'));
+        else if (!painel.contains(evento.target)) mudar(false);
+    });
+    document.addEventListener('keydown', (evento) => {
+        if (evento.key === 'Escape' && painel.classList.contains('aberto')) { mudar(false); abrirMenu.focus(); }
+    });
+}
+
 // Pede confirmação antes de ações que apagam algo.
 document.addEventListener('click', (evento) => {
     const botao = evento.target.closest('[data-confirmar]');

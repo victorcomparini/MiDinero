@@ -9,7 +9,7 @@ $id = (int) $p['id'];
 $movimentos = movimentosDaPoupanca($uid, $id);
 $link = "poupanca-movimento.php?poupanca=$id&tipo=";
 
-cabecalho($p['nome'], $usuario, 'bancos.php');
+cabecalho($p['nome'], $usuario, 'poupancas.php');
 ?>
 <h1 class="saldo-total"><small><?= e($p['nome']) ?><?= $p['banco'] !== '' ? ', ' . e($p['banco']) : '' ?></small> <?= dinheiro($p['saldo']) ?></h1>
 <dl class="dados">
@@ -41,5 +41,5 @@ cabecalho($p['nome'], $usuario, 'bancos.php');
 <?php endforeach ?>
 </ul>
 <?php endif ?>
-<p><a href="bancos.php">Voltar para bancos</a></p>
+<p><a href="poupancas.php">Voltar para poupanças</a></p>
 <?php rodape();

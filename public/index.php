@@ -23,7 +23,7 @@ foreach (cartoesDe($uid) as $cartao) {
 }
 
 cabecalho('Início', $usuario, 'index.php');
-if ($bancos) {
+if ($bancos || dashboardsDe($uid)) {
     abasDeDashboards($uid);
 }
 ?>
@@ -97,24 +97,19 @@ if ($bancos) {
 <p class="nota"><a href="contas-do-mes.php">Ver todas as contas do mês</a></p>
 </section>
 
-<?php if ($bancos): ?>
+<?php if ($itens): ?>
 <section>
 <h2>Inventário</h2>
-<?php if ($itens): ?>
 <p><?= plural(count($itens), 'item', 'itens') ?>, no valor de <b><?= dinheiro(array_sum(array_column($itens, 'valor'))) ?></b>. <a href="inventario.php">Ver inventário</a></p>
 <?php if ($garantias = garantiasAcabando($itens)) { listaDeItens($garantias); } ?>
-<?php else: ?>
-<p>Controle a garantia e as manutenções dos seus móveis e eletrodomésticos. <a href="inventario.php">Abrir inventário</a></p>
-<?php endif ?>
 </section>
+<?php endif ?>
+
+<?php if ($projetos): ?>
 <section>
 <h2>Projetos de compra</h2>
-<?php if ($projetos): ?>
 <?php listaDeProjetos($projetos) ?>
 <p class="nota"><a href="projetos.php">Ver todos os projetos</a></p>
-<?php else: ?>
-<p>Acompanhe o preço do que você quer comprar. <a href="projetos.php">Abrir projetos de compra</a></p>
-<?php endif ?>
 </section>
 <?php endif ?>
 

@@ -1,11 +1,23 @@
 <?php
 declare(strict_types=1);
 
-const MENU = ['index.php' => 'Início', 'contas-do-mes.php' => 'Contas', 'lancamentos.php' => 'Lançamentos', 'bancos.php' => 'Bancos', 'cartoes.php' => 'Cartões', 'ajustes.php' => 'Ajustes'];
+/** Páginas do menu. No celular, as do primeiro grupo ficam na barra e as outras abrem em "Mais". */
+const MENU = [
+    ['index.php' => 'Início', 'contas-do-mes.php' => 'Contas', 'lancamentos.php' => 'Lançamentos', 'cartoes.php' => 'Cartões'],
+    ['bancos.php' => 'Bancos', 'poupancas.php' => 'Poupanças', 'simulador.php' => 'Simulador', 'dashboards.php' => 'Dashboards',
+        'projetos.php' => 'Projetos de compra', 'inventario.php' => 'Inventário', 'categorias.php' => 'Categorias', 'ajustes.php' => 'Ajustes'],
+];
+
+function linksDoMenu(array $paginas, string $ativo): void
+{
+    foreach ($paginas as $pagina => $nome) {
+        echo '<a href="' . $pagina . '"' . ($pagina === $ativo ? ' aria-current="page"' : '') . '>' . $nome . '</a>';
+    }
+}
 
 function cabecalho(string $titulo, ?array $usuario = null, string $ativo = ''): void
 {
-    $versao = (string) @filemtime(RAIZ . '/public/assets/estilo.css');
+    $versao = (string) max(@filemtime(RAIZ . '/public/assets/estilo.css'), @filemtime(RAIZ . '/public/assets/app.js'));
     ?><!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -21,9 +33,9 @@ function cabecalho(string $titulo, ?array $usuario = null, string $ativo = ''): 
 <header class="topo">
     <a class="marca" href="index.php">MiDinero</a>
     <nav class="menu" aria-label="Principal">
-        <?php foreach (MENU as $pagina => $nome): ?>
-        <a href="<?= $pagina ?>"<?= $pagina === $ativo ? ' aria-current="page"' : '' ?>><?= $nome ?></a>
-        <?php endforeach ?>
+        <?php linksDoMenu(MENU[0], $ativo) ?>
+        <button type="button" class="menu-abrir<?= isset(MENU[1][$ativo]) ? ' atual' : '' ?>" aria-expanded="false" aria-controls="menu-mais">Mais</button>
+        <div class="menu-mais" id="menu-mais"><?php linksDoMenu(MENU[1], $ativo) ?></div>
     </nav>
     <form method="post" action="sair.php"><?= campoCsrf() ?><button class="link">Sair</button></form>
 </header>
