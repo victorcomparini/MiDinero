@@ -3,7 +3,8 @@ require __DIR__ . '/../src/inicio.php';
 
 $usuario = exigirLogin();
 $consultas = [
-    'contas' => 'SELECT m.nome AS Conta, k.nome AS Categoria, m.valor AS Valor, m.dia_vencimento AS Dia, m.dias_antecedencia AS "Dias de aviso"
+    'contas' => 'SELECT m.nome AS Conta, k.nome AS Categoria, m.valor AS Valor, m.dia_vencimento AS Dia, m.intervalo_meses AS "Repete a cada (meses)",
+            DATE_FORMAT(m.primeiro_mes + INTERVAL (m.vezes - 1) * m.intervalo_meses MONTH, "%m/%Y") AS "Última cobrança", m.dias_antecedencia AS "Dias de aviso"
         FROM contas_mensais m JOIN categorias k ON k.id = m.categoria_id WHERE m.usuario_id = ? AND m.excluida_em IS NULL ORDER BY m.nome',
     'cobrancas' => 'SELECT m.nome AS Conta, c.vencimento AS Vencimento, c.valor AS Valor, c.pago_em AS "Pago em"
         FROM cobrancas c JOIN contas_mensais m ON m.id = c.conta_mensal_id WHERE c.usuario_id = ? ORDER BY c.vencimento',

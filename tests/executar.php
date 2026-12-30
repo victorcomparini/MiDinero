@@ -49,10 +49,11 @@ conferir('dia 31 vence dia 28 em fevereiro', '2027-02-28', vencimentoNoMes(new D
 conferir('dia 31 vence dia 29 em ano bissexto', '2028-02-29', vencimentoNoMes(new DateTimeImmutable('2028-02-01'), 31)->format('Y-m-d'));
 
 // Títulos
-conferir('título antes', 'Você tem 3 dias para o vencimento do aluguel', tituloDoLembrete('aluguel', 'm', 3));
-conferir('título na véspera', 'Você tem 1 dia para o vencimento da internet', tituloDoLembrete('internet', 'f', 1));
-conferir('título no dia', 'Seu aluguel vence hoje', tituloDoLembrete('aluguel', 'm', 0));
-conferir('título em atraso', 'Sua internet está atrasada em 2 dias', tituloDoLembrete('internet', 'f', -2));
+conferir('título antes', 'Sua conta referente ao: aluguel vence em 3 dias', tituloDoLembrete('aluguel', 3));
+conferir('título na véspera', 'Sua conta referente ao: internet vence em 1 dia', tituloDoLembrete('internet', 1));
+conferir('título no dia', 'Sua conta referente ao: aluguel vence hoje', tituloDoLembrete('aluguel', 0));
+conferir('título em atraso', 'Sua conta referente ao: internet está atrasada em 2 dias', tituloDoLembrete('internet', -2));
+conferir('título da fatura', 'Você tem 3 dias para o vencimento da fatura do Nubank', tituloDaFatura('fatura do Nubank', 3));
 
 // Dois usuários
 agora(new DateTimeImmutable('2026-12-24 00:00'));
@@ -62,8 +63,8 @@ conferir('e-mail repetido é recusado', null, criarUsuario('Outra', 'ana@example
 $categoriaAna = (int) categoriasDe($ana, 'despesa')[0]['id'];
 executar("INSERT INTO contas_bancarias (usuario_id, nome, saldo_inicial) VALUES (?, 'Corrente', 3000)", [$ana]);
 $bancoAna = ultimoId();
-$aluguel = ['nome' => 'aluguel', 'genero' => 'm', 'valor' => '1850.00', 'valor_variavel' => 0, 'dia_vencimento' => 31,
-    'categoria_id' => $categoriaAna, 'lembrete_ativo' => 1, 'dias_antecedencia' => 2, 'primeiro_mes' => '2026-12-01'];
+$aluguel = ['nome' => 'aluguel', 'valor' => '1850.00', 'valor_variavel' => 0, 'dia_vencimento' => 31,
+    'categoria_id' => $categoriaAna, 'lembrete_ativo' => 1, 'dias_antecedencia' => 2, 'primeiro_mes' => '2026-12-01', 'intervalo_meses' => 1, 'vezes' => null];
 salvarContaMensal($ana, 0, $aluguel);
 gerarCobrancas($ana);
 gerarCobrancas($ana);
@@ -91,15 +92,63 @@ for ($d = agora(); $d < new DateTimeImmutable('2027-01-31'); $d = $d->modify('+1
 }
 conferir('avisa, cobra o atraso, para ao pagar e volta no mês seguinte', [
     '27/12 18h Você tem contas não pagas que irão vencer essa semana',
-    '29/12 08h Você tem 2 dias para o vencimento do aluguel',
-    '30/12 08h Você tem 1 dia para o vencimento do aluguel',
-    '31/12 08h Seu aluguel vence hoje',
-    '01/01 08h Seu aluguel está atrasado em 1 dia',
-    '02/01 08h Seu aluguel está atrasado em 2 dias',
+    '29/12 08h Sua conta referente ao: aluguel vence em 2 dias',
+    '30/12 08h Sua conta referente ao: aluguel vence em 1 dia',
+    '31/12 08h Sua conta referente ao: aluguel vence hoje',
+    '01/01 08h Sua conta referente ao: aluguel está atrasada em 1 dia',
+    '02/01 08h Sua conta referente ao: aluguel está atrasada em 2 dias',
     '24/01 18h Você tem contas não pagas que irão vencer essa semana',
-    '29/01 08h Você tem 2 dias para o vencimento do aluguel',
-    '30/01 08h Você tem 1 dia para o vencimento do aluguel',
+    '29/01 08h Sua conta referente ao: aluguel vence em 2 dias',
+    '30/01 08h Sua conta referente ao: aluguel vence em 1 dia',
 ], $linha);
+
+// Repetição, com outro usuário para não mexer nas contas acima
+$relogio = agora();
+agora(new DateTimeImmutable('2026-12-24 09:00'));
+$rui = (int) criarUsuario('Rui', 'rui@example.com', 'senha-de-teste');
+executar("INSERT INTO contas_bancarias (usuario_id, nome, saldo_inicial) VALUES (?, 'Corrente', 3000)", [$rui]);
+$bancoRui = ultimoId();
+$nova = function (string $nome, string $inicio, int $intervalo, ?int $vezes) use ($rui, $aluguel): int {
+    return salvarContaMensal($rui, 0, ['nome' => $nome, 'categoria_id' => (int) categoriasDe($rui, 'despesa')[0]['id'], 'primeiro_mes' => $inicio, 'intervalo_meses' => $intervalo, 'vezes' => $vezes] + $aluguel);
+};
+$datas = fn (int $conta): array => array_column(buscarTodos('SELECT vencimento FROM cobrancas WHERE conta_mensal_id = ? ORDER BY vencimento', [$conta]), 'vencimento');
+$trimestral = $nova('condomínio', '2026-12-01', 3, null);
+$anual = $nova('IPVA', '2027-02-01', 12, null);
+$curta = $nova('curso', '2026-12-01', 1, 3);
+gerarCobrancas($rui);
+conferir('a cada 3 meses não cobra no mês seguinte', ['2026-12-31'], $datas($trimestral));
+conferir('anual só aparece perto do mês', [], $datas($anual));
+agora(new DateTimeImmutable('2028-03-10 09:00'));
+gerarCobrancas($rui);
+gerarCobrancas($rui);
+conferir('a cada 3 meses, sem repetir', ['2026-12-31', '2027-03-31', '2027-06-30', '2027-09-30', '2027-12-31', '2028-03-31'], $datas($trimestral));
+conferir('todo ano', ['2027-02-28', '2028-02-29'], $datas($anual));
+conferir('por 3 meses, e para', ['2026-12-31', '2027-01-31', '2027-02-28'], $datas($curta));
+conferir('conta terminada não tem próxima', null, proximoMesDaConta(buscarContaMensal($rui, $curta), []));
+conferir('próxima da anual', '2029-02-01', proximoMesDaConta(buscarContaMensal($rui, $anual), [])->format('Y-m-d'));
+
+// Mudar a repetição de uma conta que já tem histórico
+agora(new DateTimeImmutable('2026-12-24 09:00'));
+$luz = $nova('luz', '2026-12-01', 1, null);
+gerarCobrancas($rui);
+$antes = buscarTodos('SELECT id FROM cobrancas WHERE conta_mensal_id = ? ORDER BY vencimento', [$luz]);
+$mudar = function (string $inicio, int $intervalo, ?int $vezes) use ($rui, $luz): void {
+    salvarContaMensal($rui, $luz, ['primeiro_mes' => $inicio, 'intervalo_meses' => $intervalo, 'vezes' => $vezes]);
+    gerarCobrancas($rui);
+};
+$mudar('2026-12-01', 2, null);
+conferir('passar para 2 em 2 meses tira janeiro', ['2026-12-31'], $datas($luz));
+conferir('e mantém a cobrança que continua valendo', (int) $antes[0]['id'], (int) buscarUm('SELECT id FROM cobrancas WHERE conta_mensal_id = ?', [$luz])['id']);
+$mudar('2027-01-01', 1, 1);
+conferir('adiar a próxima troca o mês', ['2027-01-31'], $datas($luz));
+$mudar('2026-12-01', 1, null);
+conferir('voltar para todo mês recria', ['2026-12-31', '2027-01-31'], $datas($luz));
+pagarCobranca($rui, (int) buscarUm('SELECT id FROM cobrancas WHERE conta_mensal_id = ? ORDER BY vencimento', [$luz])['id'], $bancoRui, agora(), '100.00');
+conferir('mês pago não é a próxima cobrança', '2027-01-01', proximoMesDaConta(buscarContaMensal($rui, $luz), mesesPagos($rui)[$luz])->format('Y-m-d'));
+$mudar('2027-02-01', 12, null);
+conferir('mudar a repetição não apaga o que foi pago', ['2026-12-31'], $datas($luz));
+excluirUsuario($rui);
+agora($relogio);
 
 // Saldo
 conferir('pagar desconta do banco', 1150.0, (float) bancosComSaldo($ana)[0]['saldo']);

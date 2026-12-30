@@ -133,6 +133,22 @@ function listaDeBoletos(array $cobrancas): void
     echo '</ul>';
 }
 
+/** Campo "Avisar em [5] dias". É de texto para a rolagem do mouse não mudar o número. */
+function campoDiasDeAviso($dias): void
+{
+    ?>
+        <label class="na-frase"><span>Avisar em</span> <input name="dias_antecedencia" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" value="<?= e($dias) ?>" title="De 0 a 30" autocomplete="off"> <span>dias</span>
+            <small>Contados antes do vencimento. Depois do primeiro aviso, chega um por dia até você pagar.</small></label>
+    <?php
+}
+
+/** Lê o campo acima. Vazio usa a sugestão. Null se não for um número de 0 a 30. */
+function lerDiasDeAviso(): ?int
+{
+    $dias = campo('dias_antecedencia') === '' ? (string) DIAS_DE_AVISO : campo('dias_antecedencia');
+    return ctype_digit($dias) && (int) $dias <= 30 ? (int) $dias : null;
+}
+
 /** Opções separadas em grupos: ['Bancos' => ['b1' => 'Itaú'], ...] */
 function opcoesEmGrupos(array $grupos, string $escolhido): string
 {

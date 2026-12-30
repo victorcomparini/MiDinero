@@ -165,33 +165,45 @@ const formConta = document.getElementById('form-conta');
 if (formConta) {
     const c = formConta.elements;
     const previa = formConta.querySelector('.previa');
-    let generoEscolhido = c.nome.value !== '';
+    const ultima = formConta.querySelector('[data-ultima]');
     let inicioEscolhido = false;
 
     const atualizar = () => {
-        const nome = c.nome.value.trim();
-        if (!generoEscolhido && nome) {
-            c.genero.value = /a$|^(internet|luz|net|tv)\b/i.test(nome.split(' ')[0]) ? 'f' : 'm';
+        // Campos que só valem para uma das opções, como "Outro período".
+        formConta.querySelectorAll('[data-se]').forEach((campo) => {
+            const [nome, valor] = campo.dataset.se.split('=');
+            campo.hidden = c[nome].value !== valor;
+        });
+        const intervalo = Number(c.repete.value === 'outro' ? c.intervalo.value : c.repete.value);
+        const vezes = Number(c.vezes.value);
+        formConta.querySelector('[data-unidade]').textContent = intervalo === 1 ? 'Quantos meses' : 'Quantas cobranças';
+        ultima.hidden = !(c.duracao.value === 'vezes' && intervalo > 0 && vezes > 0 && c.inicio.value);
+        if (!ultima.hidden) {
+            const [ano, mes] = c.inicio.value.split('-').map(Number);
+            const fim = new Date(ano, mes - 1 + (vezes - 1) * intervalo, 1);
+            ultima.textContent = `A última cobrança será em ${fim.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}.`;
         }
-        const fem = c.genero.value === 'f';
-        const dias = Number(c.dias_antecedencia.value);
-        const seu = (fem ? 'Sua ' : 'Seu ') + nome;
-        formConta.querySelector('[data-previa=antes]').textContent = dias > 0
-            ? `Você tem ${dias} ${dias === 1 ? 'dia' : 'dias'} para o vencimento ${fem ? 'da' : 'do'} ${nome}`
-            : `${seu} vence hoje`;
-        formConta.querySelector('[data-previa=atraso]').textContent = `${seu} está ${fem ? 'atrasada' : 'atrasado'} em 2 dias`;
-        previa.hidden = !nome;
+
+        const titulo = `Sua conta referente ao: ${c.nome.value.trim()}`;
+        const dias = Number(c.dias_antecedencia.value === '' ? 5 : c.dias_antecedencia.value);
+        formConta.querySelector('[data-previa=antes]').textContent = dias > 0 ? `${titulo} vence em ${dias} ${dias === 1 ? 'dia' : 'dias'}` : `${titulo} vence hoje`;
+        formConta.querySelector('[data-previa=atraso]').textContent = `${titulo} está atrasada em 2 dias`;
+        previa.hidden = !c.nome.value.trim() || !(dias >= 0);
         document.getElementById('opcoes-lembrete').hidden = !c.lembrete_ativo.checked;
     };
-    c.genero.addEventListener('change', () => { generoEscolhido = true; });
-    if (c.inicio) {
-        // Se o dia já passou, sugere começar no mês que vem.
+    if (formConta.dataset.hoje) {
+        // Conta nova: se o dia já passou, sugere começar no mês que vem.
         c.inicio.addEventListener('change', () => { inicioEscolhido = true; });
         c.dia_vencimento.addEventListener('input', () => {
-            if (!inicioEscolhido) c.inicio.value = Number(c.dia_vencimento.value) < Number(formConta.dataset.hoje) ? 'proximo' : 'atual';
+            if (!inicioEscolhido) c.inicio.selectedIndex = Number(c.dia_vencimento.value) < Number(formConta.dataset.hoje) ? 1 : 0;
         });
     }
     formConta.addEventListener('input', atualizar);
     formConta.addEventListener('change', atualizar);
     atualizar();
 }
+
+// Rolar a página não muda o número de um campo.
+document.addEventListener('wheel', () => {
+    if (document.activeElement.type === 'number') document.activeElement.blur();
+}, { passive: true });

@@ -36,7 +36,7 @@ if (recebeuPost()) {
     if (!$erros) {
         try {
             pagarCobranca($uid, $id, $meio[0], $data, $valor, isset(FORMAS_BANCO[campo('forma')]) ? campo('forma') : null, $meio[1])
-                ? avisar("$nome paga. Os lembretes deste mês pararam.")
+                ? avisar("$nome paga. Os lembretes pararam.")
                 : avisar("$nome já estava marcada como paga.");
             redirecionar($voltar);
         } catch (FaturaPaga $erro) {

@@ -12,10 +12,10 @@ The interface is in Brazilian Portuguese, and so are the code and its comments.
 
 ## How it works
 
-1. You add a monthly bill, such as rent, and choose how many days in advance to be reminded.
-2. Each bill sends its own daily email, with the reminder in the subject line: "You have 3 days until the rent is due".
-3. If the due date passes, the emails continue: "Your rent is 2 days overdue".
-4. You mark it as paid and the emails stop until next month.
+1. You add a bill, such as rent, set how often it repeats and choose how many days in advance to be reminded.
+2. Each bill sends its own daily email, with the reminder in the subject line: "Your bill for: rent is due in 3 days".
+3. If the due date passes, the emails continue: "Your bill for: rent is 2 days overdue".
+4. You mark it as paid and the emails stop until the next due date.
 
 Once a week, a summary lists everything due in the following 7 days.
 
@@ -30,7 +30,7 @@ Once a week, a summary lists everything due in the following 7 days.
 ## Features
 
 - Sign-up with email confirmation, login and password recovery
-- Monthly bills with fixed or variable amounts, each with its own reminder
+- Bills that repeat monthly, every X months or yearly, forever or for a set time, with fixed or variable amounts and individual reminders
 - Expenses and income, with an expense logged in seconds by typing just the amount and category
 - Credit cards: each purchase goes to the right statement based on the closing day, in up to 48 installments
 - Card statements with their own email reminders, deducted from the bank balance only when paid
