@@ -27,6 +27,7 @@ if (recebeuPost()) {
                     SELECT bloco_id, ?, usuario_id FROM dashboard_bloco_categorias WHERE categoria_id = ? AND usuario_id = ?', [$destino, $id, $uid]);
                 executar('DELETE FROM dashboard_bloco_categorias WHERE categoria_id = ? AND usuario_id = ?', [$id, $uid]);
                 executar('UPDATE contas_mensais SET categoria_id = ? WHERE categoria_id = ? AND usuario_id = ?', [$destino, $id, $uid]);
+                executar('UPDATE entradas_recorrentes SET categoria_id = ? WHERE categoria_id = ? AND usuario_id = ?', [$destino, $id, $uid]);
                 executar('UPDATE entradas SET categoria_id = ? WHERE categoria_id = ? AND usuario_id = ?', [$destino, $id, $uid]);
                 executar('UPDATE despesas SET categoria_id = ? WHERE categoria_id = ? AND usuario_id = ?', [$destino, $id, $uid]);
             }

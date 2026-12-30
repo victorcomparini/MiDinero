@@ -23,8 +23,8 @@ function lerLancamento(string $tipo, array $bancos, array $categorias, array $me
     if ($d['valor'] === null || (float) $d['valor'] <= 0) {
         $erros[] = 'Informe o valor, como 5,00.';
     }
-    if (!$data || $data > hoje()) {
-        $erros[] = 'Informe a data. Ela não pode ser futura.';
+    if ($tipo === 'entrada' ? !$data || $data > limiteFuturo()->modify('last day of this month') : !$data || $data > hoje()) {
+        $erros[] = 'Informe a data. ' . ($tipo === 'entrada' ? 'Ela pode ser de até ' . MESES_A_FRENTE . ' meses à frente.' : 'Ela não pode ser futura.');
     }
     if ($tipo === 'transferencia') {
         $d += ['origem_id' => idDe($_POST, 'origem_id'), 'destino_id' => idDe($_POST, 'destino_id'), 'descricao' => campo('descricao')];
@@ -119,6 +119,10 @@ function excluirLancamento(int $usuarioId, string $tipo, int $id): void
             executar('UPDATE projetos SET despesa_id = NULL WHERE despesa_id = ? AND usuario_id = ?', [$id, $usuarioId]);
         }
         executar('DELETE FROM ' . TABELAS_LANCAMENTO[$tipo] . ' WHERE id = ? AND usuario_id = ?', [$id, $usuarioId]);
+        if ($tipo === 'entrada') {
+            // Se era a última de uma repetição, a repetição acaba.
+            executar('DELETE FROM entradas_recorrentes WHERE usuario_id = ? AND id NOT IN (SELECT recorrente_id FROM entradas WHERE usuario_id = ? AND recorrente_id IS NOT NULL)', [$usuarioId, $usuarioId]);
+        }
     });
 }
 
@@ -155,7 +159,7 @@ function sqlLancamentos(int $usuarioId, array $f): array
     }
     if ($quer('entrada') && !$f['forma'] && !$f['cartao']) {
         $sql = "SELECT 'entrada' AS tipo, x.id, x.data, IF(x.motivo = '', x.origem, CONCAT(x.origem, ', ', x.motivo)) AS texto, x.valor, NULL AS forma, NULL AS cobranca_id,
-            k.nome AS categoria, k.cor, b.nome AS banco, NULL AS destino, 1 AS parcelas
+            k.nome AS categoria, k.cor, b.nome AS banco, IF(x.recorrente_id IS NULL, NULL, 'mensal') AS destino, 1 AS parcelas
             FROM entradas x JOIN categorias k ON k.id = x.categoria_id JOIN contas_bancarias b ON b.id = x.conta_bancaria_id WHERE $periodo";
         array_push($valores, $usuarioId, $f['de'], $f['ate']);
         foreach (['categoria' => 'x.categoria_id', 'banco' => 'x.conta_bancaria_id'] as $chave => $coluna) {
@@ -213,13 +217,13 @@ function listarLancamentos(int $usuarioId, array $filtro, int $pagina, int $porP
     return buscarTodos("$sql ORDER BY data DESC, tipo, id DESC LIMIT " . $porPagina . ' OFFSET ' . ($pagina - 1) * $porPagina, $valores);
 }
 
-/** Quantos lançamentos o filtro acha e quanto somam. Transferência, poupança e pagamento de fatura não são gasto nem ganho. */
+/** Quantos lançamentos o filtro acha e quanto somam. Transferência, poupança e pagamento de fatura não são gasto nem ganho. Entrada futura fica à parte. */
 function resumirLancamentos(int $usuarioId, array $filtro): array
 {
     [$sql, $valores] = sqlLancamentos($usuarioId, $filtro);
-    $resumo = $sql === '' ? [] : buscarUm("SELECT COUNT(*) AS quantos, SUM(IF(tipo = 'entrada', valor, 0)) AS entrou,
-        SUM(IF(tipo = 'despesa', valor, 0)) AS saiu FROM ($sql) AS todos", $valores);
-    return ['quantos' => (int) ($resumo['quantos'] ?? 0), 'entrou' => $resumo['entrou'] ?? 0, 'saiu' => $resumo['saiu'] ?? 0];
+    $resumo = $sql === '' ? [] : buscarUm("SELECT COUNT(*) AS quantos, SUM(IF(tipo = 'entrada' AND data <= ?, valor, 0)) AS entrou, SUM(IF(tipo = 'entrada' AND data > ?, valor, 0)) AS vai_entrar,
+        SUM(IF(tipo = 'despesa', valor, 0)) AS saiu FROM ($sql) AS todos", array_merge([hoje()->format('Y-m-d'), hoje()->format('Y-m-d')], $valores));
+    return ['quantos' => (int) ($resumo['quantos'] ?? 0), 'entrou' => $resumo['entrou'] ?? 0, 'vai_entrar' => $resumo['vai_entrar'] ?? 0, 'saiu' => $resumo['saiu'] ?? 0];
 }
 
 /** Gastos do mês por categoria, do maior para o menor. */
@@ -241,7 +245,7 @@ function movimentoPorMes(int $usuarioId, int $quantos): array
     $desde = array_key_first($meses) . '-01';
     foreach (['entradas' => 'entrou', 'despesas' => 'saiu'] as $tabela => $campo) {
         $linhas = buscarTodos("SELECT DATE_FORMAT(data, '%Y-%m') AS mes, SUM(valor) AS total FROM $tabela
-            WHERE usuario_id = ? AND data >= ? GROUP BY mes", [$usuarioId, $desde]);
+            WHERE usuario_id = ? AND data BETWEEN ? AND ? GROUP BY mes", [$usuarioId, $desde, hoje()->format('Y-m-d')]);
         foreach ($linhas as $linha) {
             if (isset($meses[$linha['mes']])) {
                 $meses[$linha['mes']][$campo] = (float) $linha['total'];

@@ -13,6 +13,7 @@ require __DIR__ . '/usuarios.php';
 require __DIR__ . '/contas.php';
 require __DIR__ . '/cartoes.php';
 require __DIR__ . '/lancamentos.php';
+require __DIR__ . '/entradas.php';
 require __DIR__ . '/poupancas.php';
 require __DIR__ . '/projetos.php';
 require __DIR__ . '/inventario.php';

@@ -64,10 +64,10 @@ function mesesPagos(int $usuarioId): array
     return $pagos;
 }
 
-/** Cria as cobranças que faltam até o mês que vem, conforme a repetição de cada conta. */
-function gerarCobrancas(int $usuarioId): void
+/** Cria as cobranças que faltam até o mês que vem, ou até o mês pedido, conforme a repetição de cada conta. */
+function gerarCobrancas(int $usuarioId, ?DateTimeImmutable $ate = null): void
 {
-    $ate = mesAtual()->modify('+1 month');
+    $ate = max($ate, mesAtual()->modify('+1 month'));
     $existem = [];
     foreach (buscarTodos('SELECT conta_mensal_id, competencia FROM cobrancas WHERE usuario_id = ?', [$usuarioId]) as $c) {
         $existem[$c['conta_mensal_id'] . ':' . $c['competencia']] = true;
@@ -223,21 +223,22 @@ function desfazerPagamento(int $usuarioId, int $id): void
     });
 }
 
-/** Contas bancárias com o saldo de cada uma. */
+/** Contas bancárias com o saldo de cada uma. Entrada futura só conta a partir da sua data. */
 function bancosComSaldo(int $usuarioId): array
 {
     return buscarTodos('SELECT b.*, COALESCE(m.quantos, 0) AS movimentos, b.saldo_inicial + COALESCE(m.total, 0) AS saldo
         FROM contas_bancarias b LEFT JOIN (
             SELECT conta, COUNT(*) AS quantos, SUM(valor) AS total FROM (
                 SELECT conta_bancaria_id AS conta, -valor AS valor FROM despesas WHERE usuario_id = ? AND conta_bancaria_id IS NOT NULL
-                UNION ALL SELECT conta_bancaria_id, valor FROM entradas WHERE usuario_id = ?
+                UNION ALL SELECT conta_bancaria_id, IF(data <= ?, valor, 0) FROM entradas WHERE usuario_id = ?
+                UNION ALL SELECT conta_bancaria_id, 0 FROM entradas_recorrentes WHERE usuario_id = ?
                 UNION ALL SELECT origem_id, -valor FROM transferencias WHERE usuario_id = ?
                 UNION ALL SELECT destino_id, valor FROM transferencias WHERE usuario_id = ?
                 UNION ALL SELECT conta_bancaria_id, -valor_pago FROM faturas WHERE usuario_id = ? AND pago_em IS NOT NULL
                 UNION ALL SELECT conta_bancaria_id, IF(tipo = \'deposito\', -valor, valor) FROM poupanca_movimentos WHERE usuario_id = ? AND conta_bancaria_id IS NOT NULL
             ) AS movimentos GROUP BY conta
         ) AS m ON m.conta = b.id
-        WHERE b.usuario_id = ? ORDER BY b.nome', array_fill(0, 7, $usuarioId));
+        WHERE b.usuario_id = ? ORDER BY b.nome', array_merge([$usuarioId, hoje()->format('Y-m-d')], array_fill(0, 7, $usuarioId)));
 }
 
 function categoriasDe(int $usuarioId, ?string $tipo = null): array
@@ -246,6 +247,7 @@ function categoriasDe(int $usuarioId, ?string $tipo = null): array
             (SELECT COUNT(*) FROM contas_mensais m WHERE m.categoria_id = k.id) +
             (SELECT COUNT(*) FROM despesas d WHERE d.categoria_id = k.id) +
             (SELECT COUNT(*) FROM entradas n WHERE n.categoria_id = k.id) +
+            (SELECT COUNT(*) FROM entradas_recorrentes r WHERE r.categoria_id = k.id) +
             (SELECT COUNT(*) FROM dashboard_bloco_categorias c WHERE c.categoria_id = k.id) AS usos
         FROM categorias k WHERE k.usuario_id = ?' . ($tipo ? ' AND k.tipo = ?' : '') . ' ORDER BY k.tipo, k.nome',
         $tipo ? [$usuarioId, $tipo] : [$usuarioId]);

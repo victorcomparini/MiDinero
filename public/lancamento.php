@@ -16,6 +16,7 @@ $projeto = !$atual && $tipo === 'despesa' && isset($_GET['projeto']) ? (buscarPr
 if (!empty($projeto['despesa_id'])) {
     redirecionar('projeto.php?id=' . $projeto['id']);
 }
+$serie = !empty($atual['recorrente_id']) ? buscarRecorrente($uid, (int) $atual['recorrente_id']) : null;
 $bancos = array_column(bancosComSaldo($uid), 'nome', 'id');
 $meios = $tipo === 'despesa' ? meiosDePagamento($uid) : [];
 // Compra com parcela em fatura paga: só dá para mudar a descrição e a categoria.
@@ -25,6 +26,11 @@ $nome = TIPOS_LANCAMENTO[$tipo];
 $erros = [];
 
 if (recebeuPost()) {
+    if ($serie && campo('acao') === 'parar') {
+        pararDeRepetir($uid, $atual);
+        avisar('Esta entrada e as seguintes foram excluídas.');
+        redirecionar('lancamentos.php?mes=' . substr($atual['data'], 0, 7));
+    }
     if ($atual && campo('acao') === 'excluir') {
         try {
             excluirLancamento($uid, $tipo, $id);
@@ -49,9 +55,23 @@ if (recebeuPost()) {
     }
     [$d, $novos] = $travada ? [[], []] : lerLancamento($tipo, $bancos, $categorias, $meios);
     $erros = array_merge($erros, $novos);
-    if (!$erros && !$travada) {
+    $repetir = $tipo === 'entrada' && !$serie && isset($_POST['repetir']);
+    $meses = $repetir && campo('meses') !== '' ? idDe($_POST, 'meses') : null;
+    $emDiante = $serie && campo('alcance') === 'seguintes';
+    if ($meses !== null && ($meses < 2 || $meses > MAX_VEZES)) {
+        $erros[] = 'Informe por quantos meses a entrada se repete, de 2 a ' . MAX_VEZES . ', ou deixe vazio.';
+    }
+    if ($emDiante && !$erros && substr($d['data'], 0, 7) !== substr($atual['data'], 0, 7)) {
+        $erros[] = 'Para mudar esta e as seguintes, escolha um dia de ' . mesPorExtenso(new DateTimeImmutable($atual['data'])) . '. Para trocar o mês, mude só esta.';
+    }
+    if (!$erros && $emDiante) {
+        alterarDaquiEmDiante($uid, $atual, $d);
+    } elseif (!$erros && !$travada) {
         try {
-            $projeto ? comprarProjeto($uid, (int) $projeto['id'], $d) : salvarLancamento($uid, $tipo, $id, $d);
+            $projeto ? comprarProjeto($uid, (int) $projeto['id'], $d) : ($salvo = salvarLancamento($uid, $tipo, $id, $d));
+            if ($repetir) {
+                repetirEntrada($uid, $salvo, $meses);
+            }
         } catch (FaturaPaga | ProjetoJaComprado $erro) {
             $erros[] = $erro->getMessage();
         }
@@ -61,7 +81,7 @@ if (recebeuPost()) {
         redirecionar('projeto.php?id=' . $projeto['id']);
     }
     if (!$erros && !$travada) {
-        avisar("$nome de " . dinheiro($d['valor']) . ($atual ? ' atualizada.' : ' registrada.'));
+        avisar("$nome de " . dinheiro($d['valor']) . ($atual ? ' atualizada.' : ' registrada.') . ($d['data'] > hoje()->format('Y-m-d') ? ' Ela conta no saldo a partir de ' . dataBr($d['data']) . '.' : ''));
         redirecionar(campo('voltar') === 'inicio' ? 'index.php' : 'lancamentos.php?mes=' . substr($d['data'], 0, 7));
     }
 }
@@ -105,7 +125,7 @@ cabecalho($titulo, $usuario, 'lancamentos.php');
     <?php else: ?>
     <div class="lado-a-lado">
         <label>Valor <input name="valor" inputmode="decimal" data-dinheiro value="<?= e($v('valor', isset($projeto['melhor']) ? sprintf('%.2F', $projeto['melhor']) : '')) ?>" placeholder="5,00" required<?= $atual ? '' : ' autofocus' ?>></label>
-        <label>Data <input type="date" name="data" max="<?= hoje()->format('Y-m-d') ?>" value="<?= e($v('data', hoje()->format('Y-m-d'))) ?>" required></label>
+        <label>Data <input type="date" name="data" max="<?= ($tipo === 'entrada' ? limiteFuturo()->modify('last day of this month') : hoje())->format('Y-m-d') ?>" value="<?= e($v('data', hoje()->format('Y-m-d'))) ?>" required></label>
     </div>
     <?php endif ?>
     <?php if ($tipo === 'transferencia'): ?>
@@ -117,6 +137,15 @@ cabecalho($titulo, $usuario, 'lancamentos.php');
     <label>Motivo <input name="motivo" value="<?= e($v('motivo')) ?>" maxlength="120" placeholder="Salário de dezembro"><small>Opcional.</small></label>
     <label>Categoria <select name="categoria_id" required><?= opcoes(['' => 'Escolha'] + $categorias, $v('categoria_id')) ?></select></label>
     <label>Entra em <select name="conta_bancaria_id" required><?= opcoes($bancos, $v('conta_bancaria_id', ultimoBanco($uid))) ?></select></label>
+    <?php if ($serie): ?>
+    <label>Mudar <select name="alcance"><?= opcoes(['esta' => 'Só esta entrada', 'seguintes' => 'Esta e as seguintes'], campo('alcance')) ?></select>
+        <small>Ela se repete todo mês<?= $serie['ultimo_mes'] ? ', até ' . mesPorExtenso(new DateTimeImmutable($serie['ultimo_mes'])) : '' ?>.</small></label>
+    <?php else: ?>
+    <label class="marcar"><input type="checkbox" name="repetir" data-mostra="repeticao"<?= isset($_POST['repetir']) ? ' checked' : '' ?>>
+        <span>Repetir todo mês <small>Entra o mesmo valor, no mesmo dia.</small></span></label>
+    <label id="repeticao">Por quantos meses <input name="meses" inputmode="numeric" pattern="[0-9]*" maxlength="3" value="<?= e(campo('meses')) ?>" placeholder="Sem data para acabar" autocomplete="off">
+        <small>Conta com esta entrada. Se a data já passou, os meses até hoje também são lançados.</small></label>
+    <?php endif ?>
     <?php else: ?>
     <label>Categoria <select name="categoria_id" required><?= opcoes(['' => 'Escolha'] + $categorias, $v('categoria_id')) ?></select></label>
     <label>Descrição <input name="descricao" value="<?= e($v('descricao', $projeto['nome'] ?? '')) ?>" maxlength="120" placeholder="Água"><small>Opcional. Sem ela, vale o nome da categoria.</small></label>
@@ -141,8 +170,11 @@ cabecalho($titulo, $usuario, 'lancamentos.php');
 <?php endif ?>
 <?php if ($atual && !$travada): ?>
 <form method="post" class="zona-excluir">
-    <?= campoCsrf() ?><input type="hidden" name="acao" value="excluir">
-    <button class="link perigo" data-confirmar="Excluir esta <?= mb_strtolower($nome) ?> de <?= dinheiro($atual['valor']) ?>? O saldo volta ao que era.">Excluir <?= mb_strtolower($nome) ?></button>
+    <?= campoCsrf() ?>
+    <button class="link perigo" name="acao" value="excluir" data-confirmar="Excluir <?= $serie ? 'só ' : '' ?>esta <?= mb_strtolower($nome) ?> de <?= dinheiro($atual['valor']) ?>?<?= $atual['data'] <= hoje()->format('Y-m-d') ? ' O saldo volta ao que era.' : '' ?>">Excluir <?= $serie ? 'só esta entrada' : mb_strtolower($nome) ?></button>
+    <?php if ($serie): ?>
+    <br><button class="link perigo" name="acao" value="parar" data-confirmar="Excluir esta entrada e todas as seguintes? As anteriores continuam.">Excluir esta e as seguintes</button>
+    <?php endif ?>
 </form>
 <?php endif ?>
 <p><?php if ($projeto): ?><a href="projeto.php?id=<?= (int) $projeto['id'] ?>">Voltar para o projeto</a><?php else: ?><a href="lancamentos.php">Voltar para lançamentos</a><?php endif ?></p>
